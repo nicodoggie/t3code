@@ -54,12 +54,12 @@ it.effect.each([
     );
     const result = yield* admit.pipe(
       Effect.provideService(HttpServerRequest.HttpServerRequest, request),
-      Effect.provide(
+      Effect.provide([
+        Layer.succeedContext(context),
         Layer.mock(ServerSettings.ServerSettingsService)({
           getSettings: Effect.succeed({ linkedEnvironmentsEnabled: test.enabled } as Settings),
         }),
-      ),
-      Effect.provide(Layer.succeedContext(context)),
+      ]),
       Effect.result,
     );
     expect(result._tag === "Success").toBe(test.accepted);

@@ -170,11 +170,7 @@ it.effect("persists pending deletion, rejects stale confirmation and mismatched 
       ).toBe("confirmation");
       expect((yield* service.stop(record).pipe(Effect.flip)).reason).toBe("identity");
       expect(f.calls.every((args) => args.includes("inspect"))).toBe(true);
-    }).pipe(
-      Effect.provide(f.layer),
-      Effect.provide(Config.layerTest(process.cwd(), f.dir)),
-      Effect.provide(NodeServices.layer),
-    );
+    }).pipe(Effect.provide([f.layer, Config.layerTest(process.cwd(), f.dir)]));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -231,11 +227,7 @@ it.effect("stop preserves home, child identity and container while invalidating 
         containerState: "stopped",
         linkStatus: "unlinked",
       });
-    }).pipe(
-      Effect.provide(f.layer),
-      Effect.provide(Config.layerTest(process.cwd(), f.dir)),
-      Effect.provide(NodeServices.layer),
-    );
+    }).pipe(Effect.provide([f.layer, Config.layerTest(process.cwd(), f.dir)]));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
@@ -323,6 +315,6 @@ it.effect.each([
         );
         expect(f.calls.some((args) => args[0] === "stop" || args.includes("rm"))).toBe(false);
       }
-    }).pipe(Effect.provide(f.layer), Effect.provide(Config.layerTest(process.cwd(), f.dir)));
+    }).pipe(Effect.provide([f.layer, Config.layerTest(process.cwd(), f.dir)]));
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
