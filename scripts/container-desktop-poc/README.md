@@ -40,7 +40,21 @@ uv run --with websockets python scripts/container-desktop-poc/verify-viewer-rout
 
 The check issues short-lived test sessions inside this isolated environment, keeps their tokens in memory, then revokes them and reads back the session list. It proves the transport, not a complete remote-client UI or VNC keyboard-input flow.
 
-The web/mobile path uses T3's existing server-browser Preview stream instead. An actual `preview.open` and stream attachment inside this container reached the native browser launch and failed with close code 4503, `need: sandbox`. A nonroot `unshare --user --map-root-user true` probe also failed with `Operation not permitted`. The container currently uses Docker's default security profile. No `--no-sandbox`, privileged mode, or security-profile relaxation was applied. The precise policy change needed to enable the browser sandbox remains unqualified; full web/mobile desktop viewing is blocked until that is resolved.
+The web/mobile path uses T3's existing server-browser Preview stream instead. Docker's default seccomp profile initially prevented Chromium's namespace sandbox from starting (`need: sandbox`, close code 4503). The Compose configuration now selects `seccomp-chromium.json`: it retains the pinned Moby default policy and adds an allow-rule for `clone` and `unshare`. `setns` remains at its default restriction; no privileged mode, `SYS_ADMIN`, `--no-sandbox`, or host-wide policy change is used.
+
+Disposable-container checks launched the same Chromium build with `chromiumSandbox: true` and verified a rendered fixture, nested renderer PID namespaces, seccomp filtering, no effective capabilities and `NoNewPrivs=1`. After recreation with the profile, the actual T3 server-browser stream rendered noVNC. Mouse input accepted the editor's recovery dialog; keyboard input created a fresh document and typed a public proof string independently read back through linked CuaDriver. Environment identity, the home volume, settings and the original saved proof file survived recreation. This qualifies the server-side stream/input path, not a physical mobile client or a new desktop-specific UI.
+
+### Seccomp provenance and maintenance
+
+`seccomp-chromium.json` is derived from [Moby profiles/seccomp v0.3.0](https://github.com/moby/profiles/blob/4b8214fc4971e06172938a1f1554ccff6647ee80/seccomp/default.json), commit `4b8214fc4971e06172938a1f1554ccff6647ee80`, matching the module used by the tested Docker 29.10.0 engine. Its Apache-2.0 licence is retained in `seccomp-profile.LICENSE`. The added rule is marked in the profile; all original rules and capability conditions are retained. Review the pinned baseline when upgrading Docker rather than silently freezing an old default policy.
+
+Compose resolves the profile beside this Compose file. Security options take effect when the container is recreated, not during an image build. Preserve the home volume when applying an update:
+
+```sh
+docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml up -d --no-build --force-recreate desktop
+```
+
+The extra namespace syscalls intentionally relax that part of Docker's filter so Chromium can establish its own renderer sandbox. This is not proof of complete container/browser hardening; the desktop and its local privileged processes remain trusted. Host restrictions such as AppArmor or globally disabled unprivileged user namespaces can still prevent startup on another machine. Diagnose those separately rather than disabling the browser sandbox automatically.
 
 ## Desktop and private-input tools
 
@@ -71,7 +85,7 @@ To run it in the already started container:
 3. The fixture runs its browser checks and prints an operator-issued one-use grant reference. A permitted agent can pass that reference to `desktop_private_fill`; it never receives the generated value. The grant expires, and the fixture shuts down after five minutes. It does not submit a login form.
 4. After testing, stop the fixture if still running and close the test Firefox. Reopen Firefox without `--marionette` and verify the temporary ports 2828/8765 and broker socket are gone.
 
-The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. The container's Firefox reports reduced OS security protection. Browser hardening, real vault integration, a trusted grant-issuance UI, first-class remote desktop UI wiring, and human/agent control ownership are not implemented by this PoC. The authenticated viewer transport is verified separately above.
+The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. Firefox reported reduced OS security protection under the original Docker policy; its security has not been requalified under the updated profile. Full browser hardening, real vault integration, a trusted grant-issuance UI, first-class remote desktop UI wiring, and human/agent control ownership remain outside this PoC. The authenticated viewer transport and sandboxed server-browser input path are verified separately above.
 
 ## Verification scope
 

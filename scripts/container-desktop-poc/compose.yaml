@@ -6,6 +6,8 @@ services:
     container_name: t3-desktop-poc
     hostname: t3-desktop-poc
     init: true
+    security_opt:
+      - "seccomp=./seccomp-chromium.json"
     shm_size: 512mb
     ports:
       - "127.0.0.1:6081:6901"
