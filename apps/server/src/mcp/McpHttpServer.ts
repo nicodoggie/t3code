@@ -1,3 +1,5 @@
+import { ManagedDesktopToolkit } from "./toolkits/managed-desktop/tools.ts";
+import * as ManagedDesktopHandlers from "./toolkits/managed-desktop/handlers.ts";
 import * as Cache from "effect/Cache";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
@@ -1458,6 +1460,7 @@ const layerWorktreeToolkitRegistration = toolkitRegistration(
 const layerDesktopToolkitRegistration = Layer.unwrap(
   Effect.map(HostProcess.Environment, (env) =>
     env.T3CODE_POC_DESKTOP_ENABLED === "1" ||
+    env.T3CODE_CONTAINER_DESKTOP_ENABLED === "1" ||
     (env.T3CODE_POC_DESKTOP_DRIVER && env.T3CODE_POC_DESKTOP_SOCKET)
       ? Layer.mergeAll(
           toolkitRegistration(DesktopStandardToolkit, DesktopHandlers.layerStandard),
@@ -1568,6 +1571,7 @@ export const layerTools = Layer.mergeAll(
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerDesktopToolkitRegistration,
+  toolkitRegistration(ManagedDesktopToolkit, ManagedDesktopHandlers.layer),
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,

@@ -12,6 +12,15 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 
 // Trace queries and dashboards depend on these labels, including deviations from method prefixes.
 const RPC_AGGREGATES = {
+  [WS_METHODS.managedDesktopAvailability]: "managedDesktop",
+  [WS_METHODS.managedDesktopList]: "managedDesktop",
+  [WS_METHODS.managedDesktopCreate]: "managedDesktop",
+  [WS_METHODS.managedDesktopStart]: "managedDesktop",
+  [WS_METHODS.managedDesktopStop]: "managedDesktop",
+  [WS_METHODS.managedDesktopUpdate]: "managedDesktop",
+  [WS_METHODS.managedDesktopRequestDelete]: "managedDesktop",
+  [WS_METHODS.managedDesktopCancelDelete]: "managedDesktop",
+  [WS_METHODS.managedDesktopConfirmDelete]: "managedDesktop",
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: "orchestrationV2",
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: "orchestration",
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: "orchestration",
@@ -36,6 +45,11 @@ const RPC_AGGREGATES = {
   [ORCHESTRATION_V2_WS_METHODS.subscribeCommandOutput]: "orchestrationV2",
   [ORCHESTRATION_V2_WS_METHODS.subscribePromptSuggestion]: "orchestrationV2",
   [WS_METHODS.projectsMutate]: "orchestration",
+  [WS_METHODS.desktopStatus]: "desktop",
+  [WS_METHODS.desktopOpen]: "desktop",
+  [WS_METHODS.desktopTakeControl]: "desktop",
+  [WS_METHODS.desktopReleaseControl]: "desktop",
+  [WS_METHODS.subscribeDesktop]: "desktop",
   [WS_METHODS.serverProbe]: "server",
   [WS_METHODS.serverGetConfig]: "server",
   [WS_METHODS.serverGetNpmRelease]: "server",

@@ -101,7 +101,10 @@ export class PeerLinks extends Context.Service<
   {
     /** Whether the Linked environments beta (Settings → Labs) is on here. */
     readonly enabled: Effect.Effect<boolean>;
-    readonly link: (input: PeerLinkCreateInput) => Effect.Effect<PeerLink, PeerLinkError>;
+    readonly link: (
+      input: PeerLinkCreateInput,
+      options?: { readonly allowLoopback: boolean },
+    ) => Effect.Effect<PeerLink, PeerLinkError>;
     /**
      * Links like `link`, except that a machine whose link has not expired is
      * left as it is, with its pairing code unused.
@@ -455,6 +458,7 @@ const make = Effect.gen(function* () {
     urls: ReadonlyArray<string>,
     environmentId: EnvironmentId,
     name: string,
+    allowLoopback = false,
   ) {
     const checked = yield* Effect.forEach(
       urls,
@@ -462,7 +466,7 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           const origin = yield* peerOrigin(url);
           // Loopback is this machine, where anything may answer as the one picked.
-          if (isOwnLoopback(new URL(origin).hostname)) {
+          if (!allowLoopback && isOwnLoopback(new URL(origin).hostname)) {
             return yield* new PeerLinkError({
               reason: "unreachable",
               message: `${origin} is this machine, not ${name}.`,
@@ -510,6 +514,7 @@ const make = Effect.gen(function* () {
   const linkWith = Effect.fn("PeerLinks.link")(function* (
     input: PeerLinkCreateInput,
     keepLinked: boolean,
+    allowLoopback = false,
   ) {
     if (!(yield* enabled)) {
       return yield* new PeerLinkError({ reason: "disabled", message: LINKED_ENVIRONMENTS_OFF });
@@ -524,6 +529,7 @@ const make = Effect.gen(function* () {
             urls,
             input.expectedEnvironmentId,
             input.expectedLabel ?? input.expectedEnvironmentId,
+            allowLoopback,
           );
     const row = yield* readRow(peer.environmentId);
     const stored = Option.isSome(row) ? yield* toLink(row.value) : undefined;
@@ -609,8 +615,9 @@ const make = Effect.gen(function* () {
     return { link: linked, alreadyLinked: false };
   });
 
-  const link: PeerLinks["Service"]["link"] = (input) =>
-    linkWith(input, false).pipe(Effect.map((result) => result.link));
+  // Only server-provisioned local children opt in; public link transports never pass this option.
+  const link: PeerLinks["Service"]["link"] = (input, options) =>
+    linkWith(input, false, options?.allowLoopback).pipe(Effect.map((result) => result.link));
   const linkUnlessLinked: PeerLinks["Service"]["linkUnlessLinked"] = (input) =>
     linkWith(input, true);
 

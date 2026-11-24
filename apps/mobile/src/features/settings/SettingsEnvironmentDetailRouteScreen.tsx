@@ -1,3 +1,4 @@
+import { ManagedDesktopSettings } from "./ManagedDesktopSettings";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { serverUpdateFailureText } from "@t3tools/client-runtime/state/server";
 import { T, useGT, useMessages, Var } from "gt-react-native";
@@ -205,6 +206,13 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
         ) : (
           <>
             <SettingsSection title={gt("Connection")}>
+              {config?.environment.capabilities.desktop ? (
+                <SettingsActionRow
+                  icon="desktopcomputer"
+                  label={gt("Open desktop")}
+                  onPress={() => navigation.navigate("EnvironmentDesktop", { environmentId })}
+                />
+              ) : null}
               <ConnectionEnvironmentRow
                 environment={environment}
                 expanded={connectionExpanded}
@@ -215,6 +223,7 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                 onUpdate={connections.onUpdateEnvironment}
               />
             </SettingsSection>
+            <ManagedDesktopSettings environmentId={environmentId} />
             <EnvironmentRoutesSection
               environmentId={environmentId}
               connected={connected}

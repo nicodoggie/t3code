@@ -100,9 +100,12 @@ const tokenOnlyFlag = Flag.Boolean("token-only").pipe(
   Flag.withDefault(false),
 );
 
+const encodePairingJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
 const pairingCreateCommand = Command.make("create", {
   ...authLocationFlags,
   scopes: authScopesFlag(AuthStandardClientScopes),
+  peerLink: Flag.Boolean("peer-link").pipe(Flag.withDefault(false)),
   ttl: ttlFlag,
   label: labelFlag,
   baseUrl: baseUrlFlag,
@@ -114,6 +117,15 @@ const pairingCreateCommand = Command.make("create", {
       flags,
       (environmentAuth) =>
         Effect.gen(function* () {
+          if (flags.peerLink) {
+            const issued = yield* environmentAuth.issuePairingCredential({
+              purpose: "peer-link",
+              access: "full-access",
+              ...(Option.isSome(flags.ttl) ? { ttl: flags.ttl.value } : {}),
+            });
+            yield* Console.log(yield* encodePairingJson(issued));
+            return;
+          }
           const issued = yield* environmentAuth.createPairingLink({
             scopes: flags.scopes,
             subject: "one-time-token",

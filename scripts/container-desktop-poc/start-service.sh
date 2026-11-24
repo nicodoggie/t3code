@@ -15,6 +15,7 @@ case "$1" in
     exec "$T3CODE_POC_DESKTOP_DRIVER" serve --socket "$T3CODE_POC_DESKTOP_SOCKET" --permission-mode standard --cursor-reduced-motion on
     ;;
   t3)
+    export T3CODE_DESKTOP_VIEWER_URL="${T3CODE_DESKTOP_VIEWER_URL:-http://localhost:6901/vnc.html?autoconnect=true&resize=scale}"
     export T3CODE_POC_PRIVATE_INPUT_CLIENT=/usr/local/bin/t3-private-input-client
     export T3CODE_POC_PRIVATE_INPUT_SOCKET=/run/user/1000/t3-private-input-proof.sock
     mkdir -p "$HOME/.t3-desktop-poc/userdata"

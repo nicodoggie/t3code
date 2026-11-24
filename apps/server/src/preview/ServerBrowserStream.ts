@@ -1,6 +1,19 @@
+import * as DateTime from "effect/DateTime";
+import * as McpInvocationContext from "../mcp/McpInvocationContext.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as DesktopPeer from "../desktop/DesktopPeer.ts";
+import * as DesktopViewer from "../desktop/DesktopViewer.ts";
+import { DesktopViewState, EnvironmentId, type AuthEnvironmentScope } from "@t3tools/contracts";
+import * as Stream from "effect/Stream";
+import * as NodeSocket from "@effect/platform-node/NodeSocket";
+import { eventStreamResponse } from "../eventStreamResponse.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as NodeHttpServerRequest from "@effect/platform-node/NodeHttpServerRequest";
 import {
   AuthOrchestrationReadScope,
+  AuthTerminalReadScope,
+  AuthTerminalOperateScope,
   AuthPreviewOperateScope,
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
@@ -57,6 +70,61 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
   const request = yield* HttpServerRequest.HttpServerRequest;
   const url = requestUrl(request);
   if (Option.isNone(url)) return HttpServerResponse.text("Bad Request", { status: 400 });
+  const peerRoute = url.value.pathname.startsWith(`${DesktopPeer.ROUTE}/`);
+  if (peerRoute && url.value.pathname !== `${DesktopPeer.ROUTE}/ws`) {
+    const principal = yield* DesktopPeer.admit;
+    const action = url.value.pathname.slice(DesktopPeer.ROUTE.length + 1);
+    const control = yield* browser.desktopSession;
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+    const environmentId = yield* environment.getEnvironmentId;
+    const state = Effect.gen(function* () {
+      const available = yield* DesktopViewer.viewerUrl.pipe(
+        Effect.as(true),
+        Effect.orElseSucceed(() => false),
+      );
+      return { environmentId, available, control: yield* control.status(principal.operatorId) };
+    });
+    const withExpiry = (response: HttpServerResponse.HttpServerResponse) =>
+      principal.linkExpiresAt === undefined
+        ? response
+        : HttpServerResponse.setHeader(
+            response,
+            McpInvocationContext.LINK_EXPIRES_AT_HEADER,
+            DateTime.formatIso(principal.linkExpiresAt),
+          );
+    if (action === "subscribe" && request.method === "GET") {
+      const events = Stream.unwrap(
+        Effect.gen(function* () {
+          const changes = yield* control.changes;
+          const initial = yield* state;
+          return Stream.concat(
+            Stream.succeed(initial),
+            Stream.fromSubscription(changes).pipe(Stream.mapEffect(() => state)),
+          );
+        }),
+      );
+      return withExpiry(
+        eventStreamResponse(
+          events.pipe(Stream.interruptWhen(principal.revoked)),
+          Schema.encodeEffect(Schema.fromJsonString(DesktopViewState)),
+        ),
+      );
+    }
+    if (request.method !== "POST") return HttpServerResponse.empty({ status: 405 });
+    if (action === "take" || action === "release") {
+      if (!principal.canOperate) return HttpServerResponse.empty({ status: 403 });
+      if (action === "take") {
+        yield* browser.openDesktop;
+        yield* control.takeHuman(principal.operatorId);
+        yield* browser.resetDesktopInput(principal.operatorId);
+      } else {
+        yield* browser.resetDesktopInput(principal.operatorId);
+        yield* control.releaseHuman(principal.operatorId);
+      }
+    } else if (action === "open") yield* browser.openDesktop;
+    else if (action !== "status") return HttpServerResponse.empty({ status: 404 });
+    return withExpiry(HttpServerResponse.jsonUnsafe(yield* state));
+  }
   if (url.value.pathname === `${PREVIEW_STREAM_ROUTE_PREFIX}/download`) {
     return yield* serveDownload(browser, url.value.searchParams);
   }
@@ -66,44 +134,131 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       : HttpServerResponse.text("Method Not Allowed", { status: 405 });
   }
   if (
-    url.value.pathname !== `${PREVIEW_STREAM_ROUTE_PREFIX}/ws` ||
+    (url.value.pathname !== `${PREVIEW_STREAM_ROUTE_PREFIX}/ws` &&
+      url.value.pathname !== `${DesktopPeer.ROUTE}/ws`) ||
     request.headers.upgrade?.toLowerCase() !== "websocket"
   ) {
     return HttpServerResponse.text("Not Found", { status: 404 });
   }
-  const session = yield* authenticateMediaRequest(AuthOrchestrationReadScope);
   const params = url.value.searchParams;
+  const desktop = peerRoute || params.get("surface") === "desktop";
+  const principal = peerRoute ? yield* DesktopPeer.admit : undefined;
+  const session =
+    principal === undefined
+      ? yield* authenticateMediaRequest(
+          desktop ? AuthTerminalReadScope : AuthOrchestrationReadScope,
+        )
+      : {
+          sessionId: principal.sessionId,
+          scopes: (principal.canOperate
+            ? [AuthTerminalOperateScope]
+            : []) as ReadonlyArray<AuthEnvironmentScope>,
+        };
   const canOperate =
-    session.scopes.includes(AuthPreviewOperateScope) && params.get("interactive") !== "false";
+    (principal?.canOperate ??
+      session.scopes.includes(desktop ? AuthTerminalOperateScope : AuthPreviewOperateScope)) &&
+    params.get("interactive") !== "false";
+  if (!peerRoute && desktop && params.has("environmentId")) {
+    const environment = yield* ServerEnvironment.ServerEnvironment;
+    const target = params.get("environmentId")!;
+    if (target !== (yield* environment.getEnvironmentId)) {
+      const peer = yield* DesktopPeer.resolve(
+        EnvironmentId.make(target),
+        session.sessionId,
+        canOperate,
+      );
+      const remoteUrl = new URL(`${peer.url}/ws`);
+      remoteUrl.protocol = remoteUrl.protocol === "https:" ? "wss:" : "ws:";
+      for (const key of ["maxWidth", "maxHeight", "quality"]) {
+        const value = params.get(key);
+        if (value !== null) remoteUrl.searchParams.set(key, value);
+      }
+      return yield* Effect.scoped(
+        Effect.gen(function* () {
+          const remote = yield* Socket.makeWebSocket(remoteUrl.href, {
+            headers: peer.headers,
+            highWaterMark: MAX_SOCKET_BUFFER_BYTES,
+          }).pipe(Effect.provide(NodeSocket.layerWebSocketConstructor));
+          const remoteReader = yield* remote.reader;
+          const remoteWriter = yield* remote.writer;
+          const local = yield* request.upgrade;
+          const localReader = yield* local.reader;
+          const localWriter = yield* local.writer;
+          const transport = NodeHttpServerRequest.toIncomingMessage(request).socket;
+          const forward = remoteReader.pull.pipe(
+            Effect.flatMap((chunks) =>
+              Effect.forEach(
+                chunks,
+                (chunk) => {
+                  if (
+                    transport.writableLength +
+                      (typeof chunk === "string" ? Buffer.byteLength(chunk) : chunk.byteLength) >
+                    MAX_SOCKET_BUFFER_BYTES
+                  )
+                    return Effect.sync(() => transport.destroy()).pipe(
+                      Effect.andThen(Effect.interrupt),
+                    );
+                  return localWriter.write(chunk);
+                },
+                { discard: true },
+              ),
+            ),
+            Effect.forever,
+          );
+          const backward = localReader.pull.pipe(
+            Effect.flatMap((chunks) =>
+              Effect.forEach(
+                chunks,
+                (chunk) =>
+                  canOperate || isAck(parseMessage(chunk))
+                    ? remoteWriter.write(chunk)
+                    : Effect.void,
+                { discard: true },
+              ),
+            ),
+            Effect.forever,
+          );
+          const sessions = yield* SessionStore.SessionStore;
+          return yield* Effect.raceFirst(
+            Effect.raceFirst(forward, backward),
+            sessions.awaitInvalidation(session.sessionId).pipe(Effect.andThen(Effect.interrupt)),
+          );
+        }),
+      );
+    }
+  }
   const threadId = params.get("threadId") ?? "";
   const tabId = params.get("tabId") ?? "";
-  if (threadId.length === 0 || tabId.length === 0) {
+  if (!desktop && (threadId.length === 0 || tabId.length === 0)) {
     return HttpServerResponse.text("Not Found", { status: 404 });
   }
   const sessions = yield* SessionStore.SessionStore;
   const stream = Effect.scoped(
     Effect.gen(function* () {
-      const attached = yield* browser
-        .attachViewer({
-          threadId,
-          tabId,
-          canOperate,
-          maxWidth: intParam(params, "maxWidth", 1280, 7680),
-          maxHeight: intParam(params, "maxHeight", 800, 4320),
-          quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
-        })
-        .pipe(
-          Effect.map((viewer) => ({ _tag: "attached" as const, viewer })),
-          Effect.catchTags({
-            ServerBrowserTabNotFoundError: () => Effect.succeed({ _tag: "gone" as const }),
-            ServerBrowserLaunchError: (error) => {
-              const setup = hostSetup(error.cause);
-              return setup === undefined
-                ? Effect.fail(error)
-                : Effect.succeed({ _tag: "hostSetup" as const, reason: encodeHostSetup(setup) });
-            },
-          }),
-        );
+      const options = {
+        operatorId: principal?.operatorId ?? session.sessionId,
+        threadId,
+        tabId,
+        canOperate,
+        maxWidth: intParam(params, "maxWidth", 1280, 7680),
+        maxHeight: intParam(params, "maxHeight", 800, 4320),
+        quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
+      };
+      const { operatorId: _operatorId, ...previewOptions } = options;
+      const attached = yield* (
+        desktop ? browser.attachDesktopViewer(options) : browser.attachViewer(previewOptions)
+      ).pipe(
+        Effect.map((viewer) => ({ _tag: "attached" as const, viewer })),
+        Effect.catchTags({
+          ServerBrowserTabNotFoundError: () => Effect.succeed({ _tag: "gone" as const }),
+          ServerBrowserLaunchError: (error) => {
+            const setup = hostSetup(error.cause);
+            return setup === undefined
+              ? Effect.fail(error)
+              : Effect.succeed({ _tag: "hostSetup" as const, reason: encodeHostSetup(setup) });
+          },
+        }),
+      );
       const incoming = NodeHttpServerRequest.toIncomingMessage(request);
       // JPEGs are already compressed. Disabling deflate also keeps all
       // pending writes in the socket buffer we bound below, not a zlib queue.
@@ -215,7 +370,10 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
   );
   return yield* Effect.raceFirst(
     stream,
-    sessions.awaitInvalidation(session.sessionId).pipe(
+    (principal === undefined
+      ? sessions.awaitInvalidation(session.sessionId)
+      : principal.revoked
+    ).pipe(
       Effect.as(HttpServerResponse.empty()),
       Effect.catchTags({
         SessionCredentialVerificationError: (error) =>
@@ -303,9 +461,28 @@ export const routeLayer = HttpRouter.use((router) =>
   Effect.gen(function* () {
     const browser = yield* ServerBrowser.ServerBrowser;
     const platform = yield* Effect.context<
-      HttpPlatform.HttpPlatform | FileSystem.FileSystem | Path.Path
+      | HttpPlatform.HttpPlatform
+      | FileSystem.FileSystem
+      | Path.Path
+      | PeerLinks.PeerLinks
+      | ServerEnvironment.ServerEnvironment
+      | ServerSettings.ServerSettingsService
     >();
-    const handler = makeHandler(browser).pipe(Effect.provideContext(platform));
+    const handler = makeHandler(browser).pipe(
+      Effect.catchTags({
+        DesktopViewerError: (error) =>
+          Effect.succeed(
+            HttpServerResponse.text(error.message, {
+              status: error.reason === "refused" ? 403 : 503,
+            }),
+          ),
+        DesktopControlError: (error) =>
+          Effect.succeed(HttpServerResponse.text(error.message, { status: 409 })),
+      }),
+      Effect.provideContext(platform),
+    );
+    yield* router.add("GET", `${DesktopPeer.ROUTE}/*`, handler);
+    yield* router.add("POST", `${DesktopPeer.ROUTE}/*`, handler);
     yield* router.add("GET", `${PREVIEW_STREAM_ROUTE_PREFIX}/*`, handler);
     yield* router.add("POST", `${PREVIEW_STREAM_ROUTE_PREFIX}/upload`, handler);
   }),

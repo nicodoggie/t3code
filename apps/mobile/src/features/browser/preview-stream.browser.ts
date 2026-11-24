@@ -164,8 +164,10 @@ export function start(configuration: PreviewStreamConfiguration) {
     const next = createPreviewStreamClient(
       {
         access: configuration.access,
-        threadId: configuration.threadId,
-        tabId: configuration.tabId,
+        ...(configuration.desktopTarget ?? {
+          threadId: configuration.threadId!,
+          tabId: configuration.tabId!,
+        }),
         maxWidth: cap.width,
         maxHeight: cap.height,
         interactive,

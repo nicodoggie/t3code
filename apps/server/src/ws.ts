@@ -1,3 +1,8 @@
+import * as ManagedDesktopEnvironments from "./environment/ManagedDesktopEnvironments.ts";
+import { AuthAccessWriteScope } from "@t3tools/contracts";
+import * as DesktopPeer from "./desktop/DesktopPeer.ts";
+import { DesktopViewerError, type DesktopTargetInput } from "@t3tools/contracts";
+import * as DesktopViewer from "./desktop/DesktopViewer.ts";
 import { GitCommandError, OrchestrationDispatchCommandError } from "@t3tools/contracts";
 // @effect-diagnostics-next-line nodeBuiltinImport:off -- A synchronous digest inside the pure provider mapping.
 import * as NodeCrypto from "node:crypto";
@@ -1455,9 +1460,11 @@ export const layerWsRpc = (
   serverBrowser: ServerBrowser.ServerBrowser["Service"],
   reportProfiles: ServerBrowser.ProfileReporter,
   settingsClient: { readonly secretReferences: boolean },
+  desktopControl = serverBrowser.desktopSession,
 ) =>
   Layer.effectContext(
     Effect.gen(function* () {
+      const managedDesktops = yield* ManagedDesktopEnvironments.ManagedDesktopEnvironments;
       const currentSessionId = currentSession.sessionId;
       const sql = yield* SqlClient.SqlClient;
       const threadManagement = yield* ThreadManagementService.ThreadManagementService;
@@ -1595,6 +1602,39 @@ export const layerWsRpc = (
       const taskFolders = yield* TaskFolders.TaskFolders;
       const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;
       const serverEnvironment = yield* ServerEnvironment.ServerEnvironment;
+      const desktopSession = desktopControl;
+      const desktopPeers = peerLinks;
+      const desktopState = Effect.fn("DesktopViewer.status")(function* (input: DesktopTargetInput) {
+        const environmentId = yield* serverEnvironment.getEnvironmentId;
+        if (input.environmentId !== undefined && input.environmentId !== environmentId)
+          return yield* DesktopPeer.request(input.environmentId, currentSessionId, "status").pipe(
+            Effect.provideService(PeerLinks.PeerLinks, desktopPeers),
+          );
+        const available = yield* DesktopViewer.viewerUrl.pipe(
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        );
+        return {
+          environmentId,
+          available,
+          control: yield* (yield* desktopSession).status(currentSessionId),
+        };
+      });
+      const desktopOpen = Effect.fn("DesktopViewer.open")(function* (input: DesktopTargetInput) {
+        const environmentId = yield* serverEnvironment.getEnvironmentId;
+        if (input.environmentId !== undefined && input.environmentId !== environmentId)
+          return yield* DesktopPeer.request(input.environmentId, currentSessionId, "open").pipe(
+            Effect.provideService(PeerLinks.PeerLinks, desktopPeers),
+          );
+        yield* serverBrowser.openDesktop.pipe(
+          Effect.catchTags({
+            ServerBrowserLaunchError: () =>
+              Effect.fail(new DesktopViewerError({ reason: "unavailable" })),
+          }),
+        );
+        return yield* desktopState(input);
+      });
+
       const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
       const rpcClientIds = yield* Ref.make(new Set<RpcClientId>());
       yield* Effect.addFinalizer(() =>
@@ -3438,6 +3478,79 @@ export const layerWsRpc = (
               (unsubscribe) => Effect.sync(unsubscribe),
             ),
           ),
+        [WS_METHODS.managedDesktopAvailability]: (_input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.availability()),
+        [WS_METHODS.managedDesktopList]: (_input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.list()),
+        [WS_METHODS.managedDesktopCreate]: (_input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.create()),
+        [WS_METHODS.managedDesktopStart]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.start(input)),
+        [WS_METHODS.managedDesktopStop]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.stop(input)),
+        [WS_METHODS.managedDesktopUpdate]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.update(input)),
+        [WS_METHODS.managedDesktopRequestDelete]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.requestDelete(input)),
+        [WS_METHODS.managedDesktopCancelDelete]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.cancelDelete(input)),
+        [WS_METHODS.managedDesktopConfirmDelete]: (input) =>
+          authorizeEffect(
+            AuthAccessWriteScope,
+            managedDesktops.confirmDelete(input, {
+              sessionId: currentSessionId,
+              userId: currentSession.subject,
+            }),
+          ),
+        [WS_METHODS.desktopStatus]: desktopState,
+        [WS_METHODS.desktopOpen]: desktopOpen,
+        [WS_METHODS.desktopTakeControl]: Effect.fn("DesktopViewer.takeControl")(function* (input) {
+          if (
+            input.environmentId !== undefined &&
+            input.environmentId !== (yield* serverEnvironment.getEnvironmentId)
+          )
+            return yield* DesktopPeer.request(input.environmentId, currentSessionId, "take").pipe(
+              Effect.provideService(PeerLinks.PeerLinks, desktopPeers),
+            );
+          yield* desktopOpen(input);
+          yield* (yield* desktopSession).takeHuman(currentSessionId);
+          yield* serverBrowser.resetDesktopInput(currentSessionId);
+          return yield* desktopState(input);
+        }),
+        [WS_METHODS.desktopReleaseControl]: Effect.fn("DesktopViewer.releaseControl")(
+          function* (input) {
+            if (
+              input.environmentId !== undefined &&
+              input.environmentId !== (yield* serverEnvironment.getEnvironmentId)
+            )
+              return yield* DesktopPeer.request(
+                input.environmentId,
+                currentSessionId,
+                "release",
+              ).pipe(Effect.provideService(PeerLinks.PeerLinks, desktopPeers));
+            yield* serverBrowser.resetDesktopInput(currentSessionId);
+            yield* (yield* desktopSession).releaseHuman(currentSessionId);
+            return yield* desktopState(input);
+          },
+        ),
+        [WS_METHODS.subscribeDesktop]: (input) =>
+          Stream.unwrap(
+            Effect.gen(function* () {
+              if (
+                input.environmentId !== undefined &&
+                input.environmentId !== (yield* serverEnvironment.getEnvironmentId)
+              )
+                return DesktopPeer.subscribe(input.environmentId, currentSessionId).pipe(
+                  Stream.provideService(PeerLinks.PeerLinks, desktopPeers),
+                );
+              const changes = yield* (yield* desktopSession).changes;
+              const initial = yield* desktopState(input);
+              return Stream.concat(
+                Stream.succeed(initial),
+                Stream.fromSubscription(changes).pipe(Stream.mapEffect(() => desktopState(input))),
+              );
+            }),
+          ),
         [WS_METHODS.previewOpen]: (input) => previewManager.open(input),
         [WS_METHODS.previewResize]: (input) => previewManager.resize(input),
         [WS_METHODS.previewAdjust]: (input) => previewManager.adjust(input),
@@ -3760,6 +3873,8 @@ export const WS_RPC_SERVER_OPTIONS = {
 export const layer = Layer.unwrap(
   Effect.gen(function* () {
     const serverBrowser = yield* ServerBrowser.ServerBrowser;
+    const managedDesktops = yield* ManagedDesktopEnvironments.ManagedDesktopEnvironments;
+    const desktopControl = serverBrowser.desktopSession;
     const serverSelfUpdate = yield* ServerSelfUpdate.ServerSelfUpdate;
     const providerMaintenanceRunner = yield* ProviderMaintenanceRunner.ProviderMaintenanceRunner;
     const npmRelease = yield* NpmRelease.NpmRelease;
@@ -3847,7 +3962,14 @@ export const layer = Layer.unwrap(
               serverBrowser,
               reportProfiles,
               readSettingsClient(url.value),
+              desktopControl,
             ).pipe(
+              Layer.provide(
+                Layer.succeed(
+                  ManagedDesktopEnvironments.ManagedDesktopEnvironments,
+                  managedDesktops,
+                ),
+              ),
               Layer.provideMerge(RpcSerialization.layerJson),
               // Handler-context reporters see only request defects, not server-wide defects.
               Layer.provide(DefectReporter.layer),

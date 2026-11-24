@@ -191,3 +191,40 @@ describe("preview stream agent pointer", () => {
     });
   });
 });
+
+describe("desktop stream target", () => {
+  it("routes through the owning access and stamps the latest control generation", () => {
+    vi.stubGlobal("WebSocket", FakeSocket);
+    const client = createPreviewStreamClient(
+      {
+        access: target.access,
+        surface: "desktop",
+        environmentId: "linked-worker",
+        maxWidth: 800,
+        maxHeight: 600,
+      },
+      {
+        onFrame: vi.fn(),
+        onViewport: vi.fn(),
+        onConnectedChange: vi.fn(),
+        onUnauthorized: vi.fn(),
+      },
+    );
+    const socket = FakeSocket.current;
+    const url = new URL(socket.url);
+    expect(url.origin).toBe("ws://preview.test");
+    expect(url.searchParams.get("surface")).toBe("desktop");
+    expect(url.searchParams.get("environmentId")).toBe("linked-worker");
+    expect(url.searchParams.has("threadId")).toBe(false);
+    expect(url.searchParams.has("tabId")).toBe(false);
+    expect(client.send({ type: "text", text: "stale" })).toBe(false);
+    socket.control({ canOperate: true, controller: "you", generation: 7, dialog: null });
+    client.send({ type: "text", text: "hello" });
+    socket.control({ canOperate: true, controller: "you", generation: 9, dialog: null });
+    client.send({ type: "key", action: "down", key: "Enter", code: "Enter", modifiers: 0 });
+    expect(socket.sent.map((entry) => JSON.parse(entry).generation)).toEqual([7, 9]);
+    client.stop();
+    expect(client.send({ type: "text", text: "closed" })).toBe(false);
+    vi.unstubAllGlobals();
+  });
+});

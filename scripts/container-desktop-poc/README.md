@@ -9,6 +9,7 @@ Prerequisites: this checkout's installed development dependencies, Docker Compos
 From the repository root:
 
 ```sh
+(cd apps/web && pnpm exec vp run build)
 (cd apps/server && node scripts/cli.ts build)
 docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml build
 docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml up -d
@@ -26,6 +27,14 @@ docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml d
 
 Do not add `-v` unless deleting the retained environment is intended.
 
+## Host-managed desktops
+
+On a Linux Docker host, enable Linked environments in Settings → Labs and start its T3 server with `T3CODE_CONTAINER_DESKTOP_ENABLED=1`. The locally built image above and the bundled seccomp profile are prerequisites; the service never pulls or builds an image automatically. `T3CODE_CONTAINER_DESKTOP_IMAGE` and `T3CODE_CONTAINER_DESKTOP_SECCOMP_PATH` override those server-owned choices.
+
+Settings → Environments → List shows managed desktops on that owning server. Create provisions and links a fresh environment. Stop retains its home and identity; Start resumes it. Update recreates its container on the same home and interrupts applications, so save first. A stopped child's schedules do not run on the host, and scheduling does not automatically start a stopped desktop.
+
+Removal requires an authenticated client to confirm whether to delete home data. Agents can request or cancel removal but cannot confirm it through MCP. Retained homes remain visible: Start restores the environment, or request removal again to delete its data. Removal also forgets and revokes the peer link. This service validates the exact labeled container, named home, image and child identity; it never adopts an arbitrary container.
+
 ## Authenticated viewer routing
 
 The viewer's address **inside the owning container environment** is `http://localhost:6901/vnc.html?autoconnect=true&resize=scale`, not the host-published port 6081. A remote client's localhost is not the container's localhost.
@@ -40,9 +49,11 @@ uv run --with websockets python scripts/container-desktop-poc/verify-viewer-rout
 
 The check issues short-lived test sessions inside this isolated environment, keeps their tokens in memory, then revokes them and reads back the session list. It proves the transport, not a complete remote-client UI or VNC keyboard-input flow.
 
-The web/mobile path uses T3's existing server-browser Preview stream instead. Docker's default seccomp profile initially prevented Chromium's namespace sandbox from starting (`need: sandbox`, close code 4503). The Compose configuration now selects `seccomp-chromium.json`: it retains the pinned Moby default policy and adds an allow-rule for `clone` and `unshare`. `setns` remains at its default restriction; no privileged mode, `SYS_ADMIN`, `--no-sandbox`, or host-wide policy change is used.
+The environment's **Open desktop** action uses T3's authenticated server-browser Preview stream on web, Electron and mobile. It targets the selected owning/linked environment, not the client's localhost. Settings, the chat header, command palette and configurable `desktop.open` shortcut share this action. Take control pauses automation; Release control preserves human edits and permits agents to resume. Fresh takeovers invalidate queued stale input, and another agent cannot interleave a foreground sequence until its owner releases it.
 
-Disposable-container checks launched the same Chromium build with `chromiumSandbox: true` and verified a rendered fixture, nested renderer PID namespaces, seccomp filtering, no effective capabilities and `NoNewPrivs=1`. After recreation with the profile, the actual T3 server-browser stream rendered noVNC. Mouse input accepted the editor's recovery dialog; keyboard input created a fresh document and typed a public proof string independently read back through linked CuaDriver. Environment identity, the home volume, settings and the original saved proof file survived recreation. This qualifies the server-side stream/input path, not a physical mobile client or a new desktop-specific UI.
+Docker's default seccomp profile initially prevented Chromium's namespace sandbox from starting (`need: sandbox`, close code 4503). The Compose configuration selects `seccomp-chromium.json`: it retains the pinned Moby default policy and adds an allow-rule for `clone` and `unshare`. `setns` remains at its default restriction; no privileged mode, `SYS_ADMIN`, `--no-sandbox`, or host-wide policy change is used.
+
+Disposable-container checks launched Chromium with `chromiumSandbox: true` and verified nested renderer PID namespaces, seccomp filtering, no effective capabilities and `NoNewPrivs=1`. The environment-owned web viewer also passed mouse, keyboard and multiline text/save readback, with human exclusion of agent input/private fill and normal release/resumption. These do not establish a physical mobile-client pass.
 
 ### Seccomp provenance and maintenance
 
@@ -60,6 +71,7 @@ The extra namespace syscalls intentionally relax that part of Docker's filter so
 
 - `desktop_describe` discovers CuaDriver's actual tool schemas.
 - `desktop_call` invokes those tools in this or a linked environment.
+- `desktop_control` reports, acquires or releases the calling agent's environment-wide ownership. GUI calls also acquire it automatically. Release after a foreground sequence; never bypass a human or competing owner through another input route.
 - `desktop_screenshot` returns a PNG, including across a peer link.
 - `desktop_private_fill` accepts only an opaque `grantRef`. T3 checks caller permissions before contacting the configured broker; the broker separately checks the destination grant. No credential value is accepted or returned by this tool.
 
@@ -85,10 +97,10 @@ To run it in the already started container:
 3. The fixture runs its browser checks and prints an operator-issued one-use grant reference. A permitted agent can pass that reference to `desktop_private_fill`; it never receives the generated value. The grant expires, and the fixture shuts down after five minutes. It does not submit a login form.
 4. After testing, stop the fixture if still running and close the test Firefox. Reopen Firefox without `--marionette` and verify the temporary ports 2828/8765 and broker socket are gone.
 
-The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. Firefox reported reduced OS security protection under the original Docker policy; its security has not been requalified under the updated profile. Full browser hardening, real vault integration, a trusted grant-issuance UI, first-class remote desktop UI wiring, and human/agent control ownership remain outside this PoC. The authenticated viewer transport and sandboxed server-browser input path are verified separately above.
+The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. Firefox reported reduced OS security protection under the original Docker policy; its security has not been requalified under the updated profile. Full browser hardening, real vault integration and a production trusted grant-issuance UI remain outside this PoC.
 
 ## Verification scope
 
-Focused tests cover driver transport, private-fill receipt normalization, caller gating before broker I/O, and screenshot forwarding. Native exercises also verified a scheduled GUI save, persisted state after container recreation, and private fill through actual OAuth/peer-link calls. Restricted calls did not reach the broker; an authorized caller still needed a valid destination grant.
+Focused tests cover desktop ownership/generation, permissions, private-fill receipt normalization, driver and peer transport, viewer routing and managed lifecycle custody/recovery. Native exercises verified scheduled GUI saves, human takeover/release, persistent recreation and managed create/start/stop/update/removal, including retained-data restoration. Successful one-shot schedules are intentionally removed after their run completes; the run remains in its thread history. Restricted calls did not reach the broker; an authorized caller still needed a valid destination grant.
 
 Model-eval cases cover grant-only use and no bypass after denial. Their dry run passed, but live inference was blocked by missing CLIProxyAPI provider configuration. Do not report that as a model-eval pass.

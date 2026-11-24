@@ -1,3 +1,4 @@
+import { EnvironmentDesktopDialog } from "../components/EnvironmentDesktop";
 import { Outlet, createFileRoute, redirect } from "@tanstack/react-router";
 
 import { ThreadRouteView } from "../components/ThreadRouteView";
@@ -26,6 +27,7 @@ function ChatRouteLayout() {
       )}
       {modalOpen ? <Outlet /> : null}
       <GlobalVoiceInputIndicator hidden={modalOpen} />
+      <EnvironmentDesktopDialog />
     </>
   );
 }

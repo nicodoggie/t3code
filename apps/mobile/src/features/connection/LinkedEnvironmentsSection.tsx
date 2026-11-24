@@ -2,6 +2,8 @@ import { useGT } from "gt-react-native";
 import { RegistryContext } from "@effect/atom-react";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
 import { peerLinkHealth } from "@t3tools/client-runtime/state/peerLinks";
+import { useNavigation } from "@react-navigation/native";
+import { Button } from "../../components/ui/Button";
 import { useFocusEffect } from "@react-navigation/native";
 import { AuthAccessReadScope, type EnvironmentId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -19,6 +21,7 @@ export function LinkedEnvironmentsSection(props: {
   readonly environmentId: EnvironmentId;
   readonly environmentLabel: string;
 }) {
+  const navigation = useNavigation();
   const gt = useGT();
   const config = useEnvironmentServerConfig(props.environmentId);
   const canRead = useEnvironmentScope(props.environmentId, AuthAccessReadScope);
@@ -84,6 +87,17 @@ export function LinkedEnvironmentsSection(props: {
                     : gt("Reachable");
           return (
             <View key={link.environmentId} className="gap-0.5 p-4">
+              {config?.environment.capabilities.desktopRelay ? (
+                <Button
+                  label={gt("Open desktop")}
+                  onPress={() =>
+                    navigation.navigate("EnvironmentDesktop", {
+                      environmentId: props.environmentId,
+                      linkedId: link.environmentId,
+                    })
+                  }
+                />
+              ) : null}
               <Text className="text-base font-t3-bold text-foreground">{link.label}</Text>
               <Text
                 className={

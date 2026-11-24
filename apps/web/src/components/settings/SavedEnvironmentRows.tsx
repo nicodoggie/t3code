@@ -1,3 +1,4 @@
+import { openEnvironmentDesktop } from "../EnvironmentDesktop";
 import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
 import { SessionPermissions } from "./SessionPermissions";
 import {
@@ -450,6 +451,11 @@ export function SavedBackendListRow({
             environmentId={environmentId}
             serverConfig={environment.serverConfig}
           />
+          {environment.serverConfig?.environment.capabilities.desktop ? (
+            <MenuItem onClick={() => openEnvironmentDesktop(environmentId)}>
+              <T>Open desktop</T>
+            </MenuItem>
+          ) : null}
           <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
             <RouteIcon />
             {routesOpen ? gt("Hide routes") : gt("Routes")}

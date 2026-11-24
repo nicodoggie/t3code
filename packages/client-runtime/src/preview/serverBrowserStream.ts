@@ -116,7 +116,10 @@ export interface PreviewStreamFileChooser {
 }
 
 const previewStreamUploadUrl = (
-  target: Pick<PreviewStreamTarget, "access" | "threadId" | "tabId">,
+  target: Pick<PreviewStreamTarget, "access"> & {
+    readonly threadId: string;
+    readonly tabId: string;
+  },
   chooser: string,
 ): string =>
   withDeviceHubQuery(
@@ -143,7 +146,10 @@ export async function uploadPreviewStreamFiles(
 }
 
 export const previewStreamDownloadUrl = (
-  target: Pick<PreviewStreamTarget, "access" | "threadId" | "tabId">,
+  target: Pick<PreviewStreamTarget, "access"> & {
+    readonly threadId: string;
+    readonly tabId: string;
+  },
   id: string,
 ): string =>
   withDeviceHubQuery(
@@ -179,16 +185,18 @@ export const previewStreamModifiers = (event: {
   (event.metaKey ? 4 : 0) |
   (event.shiftKey ? 8 : 0);
 
-export interface PreviewStreamTarget {
+export type PreviewStreamSurfaceTarget =
+  | { readonly surface: "desktop"; readonly environmentId?: string }
+  | { readonly surface?: "preview"; readonly threadId: string; readonly tabId: string };
+
+export type PreviewStreamTarget = PreviewStreamSurfaceTarget & {
   readonly access: DeviceHubAccess;
-  readonly threadId: string;
-  readonly tabId: string;
   /** Viewer backing-store size in device px. The server never sends larger frames. */
   readonly maxWidth: number;
   readonly maxHeight: number;
   /** Passive viewers reduce their own access, including automatic control grants. */
   readonly interactive?: boolean;
-}
+};
 
 export interface PreviewStreamEvents {
   readonly onFrame: (jpeg: ArrayBuffer) => void;
@@ -218,8 +226,12 @@ export function createPreviewStreamClient(
   events: PreviewStreamEvents,
 ): PreviewStreamClient {
   const query = new URLSearchParams({
-    threadId: target.threadId,
-    tabId: target.tabId,
+    ...(target.surface === "desktop"
+      ? {
+          surface: "desktop",
+          ...(target.environmentId ? { environmentId: target.environmentId } : {}),
+        }
+      : { threadId: target.threadId, tabId: target.tabId }),
     maxWidth: String(Math.max(1, Math.round(target.maxWidth))),
     maxHeight: String(Math.max(1, Math.round(target.maxHeight))),
   });
@@ -288,6 +300,7 @@ export function createPreviewStreamClient(
         tabId,
       } = message as Record<string, unknown>;
       if (
+        target.surface !== "desktop" &&
         type === "fileChooser" &&
         typeof id === "string" &&
         typeof multiple === "boolean" &&
@@ -317,6 +330,7 @@ export function createPreviewStreamClient(
       } else if (type === "clipboard" && typeof text === "string") {
         events.onClipboard?.(text);
       } else if (
+        target.surface !== "desktop" &&
         type === "download" &&
         typeof id === "string" &&
         typeof fileName === "string" &&
@@ -392,7 +406,11 @@ export function createPreviewStreamClient(
       if (socket?.readyState !== WebSocket.OPEN) return false;
       if (!control?.canOperate) return false;
       if (input.type !== "takeControl" && control.controller !== "you") return false;
-      socket.send(JSON.stringify(input));
+      socket.send(
+        JSON.stringify(
+          target.surface === "desktop" ? { ...input, generation: control.generation } : input,
+        ),
+      );
       return true;
     },
     stop: () => {

@@ -1,3 +1,5 @@
+import { ManagedDesktopSettings } from "./ManagedDesktopSettings";
+import { openEnvironmentDesktop } from "../EnvironmentDesktop";
 import { useAtomValue } from "@effect/atom-react";
 import {
   linkBackBlockLabel,
@@ -103,41 +105,44 @@ export function LinkedEnvironmentsSettings({
   // A batch needs at least two other machines this app has saved.
   const otherMachines = useEnvironments().environments.length - 1;
   return (
-    <SettingsSection
-      {...(isSearchTarget ? { id: search.id } : {})}
-      title={environmentLabel === null ? search.title : `${search.title} · ${environmentLabel}`}
-      headerAction={
-        canLink ? (
-          <div className="flex items-center gap-2">
-            {otherMachines > 1 ? (
-              <LinkSeveralEnvironmentsAction environmentId={environmentId} />
-            ) : null}
-            <LinkEnvironmentAction environmentId={environmentId} />
-          </div>
-        ) : null
-      }
-    >
-      {links.error ? (
-        <SettingsRow title={gt("Could not load linked environments")} description={links.error} />
-      ) : !links.data ? (
-        <SettingsRow title={gt("Loading linked environments…")} role="status" />
-      ) : links.data.links.length === 0 ? (
-        <SettingsRow
-          title={gt("No linked environments")}
-          description={gt(
-            "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
-          )}
-        />
-      ) : (
-        links.data.links.map((link) => (
-          <LinkedEnvironmentRow
-            key={link.environmentId}
-            environmentId={environmentId}
-            link={link}
+    <>
+      <ManagedDesktopSettings environmentId={environmentId} />
+      <SettingsSection
+        {...(isSearchTarget ? { id: search.id } : {})}
+        title={environmentLabel === null ? search.title : `${search.title} · ${environmentLabel}`}
+        headerAction={
+          canLink ? (
+            <div className="flex items-center gap-2">
+              {otherMachines > 1 ? (
+                <LinkSeveralEnvironmentsAction environmentId={environmentId} />
+              ) : null}
+              <LinkEnvironmentAction environmentId={environmentId} />
+            </div>
+          ) : null
+        }
+      >
+        {links.error ? (
+          <SettingsRow title={gt("Could not load linked environments")} description={links.error} />
+        ) : !links.data ? (
+          <SettingsRow title={gt("Loading linked environments…")} role="status" />
+        ) : links.data.links.length === 0 ? (
+          <SettingsRow
+            title={gt("No linked environments")}
+            description={gt(
+              "Link another machine running T3 Code, such as a VPS, so agents here can launch and drive threads there.",
+            )}
           />
-        ))
-      )}
-    </SettingsSection>
+        ) : (
+          links.data.links.map((link) => (
+            <LinkedEnvironmentRow
+              key={link.environmentId}
+              environmentId={environmentId}
+              link={link}
+            />
+          ))
+        )}
+      </SettingsSection>
+    </>
   );
 }
 
@@ -152,6 +157,7 @@ function LinkedEnvironmentRow({
   const m = useMessages();
   const nowMinute = useNowMinute();
   const health = peerLinkHealth(link, DateTime.makeUnsafe(nowMinute));
+  const owner = useEnvironment(environmentId);
   const canUnlink = useAtomValue(peerLinkEnvironment.unlink.permissionAtom(environmentId));
   const { busy, forget } = useForgetPeerLink(environmentId, link);
   const status = peerLinkStatusText(health, gt);
@@ -180,6 +186,15 @@ function LinkedEnvironmentRow({
           </p>
           <p className="truncate text-xs text-muted-foreground/80">{link.urls.join(", ")}</p>
         </div>
+        {owner?.serverConfig?.environment.capabilities.desktopRelay ? (
+          <Button
+            size="xs"
+            variant="outline"
+            onClick={() => openEnvironmentDesktop(environmentId, link.environmentId)}
+          >
+            <T>Open desktop</T>
+          </Button>
+        ) : null}
         {canUnlink ? (
           <div className="flex w-full shrink-0 items-center gap-2 sm:w-auto sm:justify-end">
             <Button

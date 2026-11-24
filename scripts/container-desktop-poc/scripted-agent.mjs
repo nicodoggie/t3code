@@ -101,17 +101,54 @@ async function handle({ method, params = {} }) {
         },
         "initialize",
       );
-      for (const [index, step] of steps.entries()) {
-        if (typeof step.tool !== "string" || !step.arguments || typeof step.arguments !== "object")
-          throw new Error("Each step needs tool and arguments.");
-        const result = await mcp(
+      let failure;
+      try {
+        for (const [index, step] of steps.entries()) {
+          if (
+            typeof step.tool !== "string" ||
+            !step.arguments ||
+            typeof step.arguments !== "object"
+          )
+            throw new Error("Each step needs tool and arguments.");
+          const result = await mcp(
+            session.server,
+            "tools/call",
+            { name: "desktop_call", arguments: step },
+            `step-${index}`,
+          );
+          receipts.push({ tool: step.tool, result });
+        }
+      } catch (error) {
+        failure = error;
+      }
+      try {
+        const status = await mcp(
           session.server,
           "tools/call",
-          { name: "desktop_call", arguments: step },
-          `step-${index}`,
+          {
+            name: "desktop_control",
+            arguments: { action: "status" },
+          },
+          "control-status",
         );
-        receipts.push({ tool: step.tool, result });
+        const state =
+          status.structuredContent ??
+          JSON.parse(status.content.find((part) => part.type === "text").text);
+        if (state.owner === "agent" && state.canOperate) {
+          await mcp(
+            session.server,
+            "tools/call",
+            {
+              name: "desktop_control",
+              arguments: { action: "release" },
+            },
+            "control-release",
+          );
+        }
+      } catch (error) {
+        failure ??= error;
       }
+      if (failure !== undefined) throw failure;
       send({
         method: "session/update",
         params: {

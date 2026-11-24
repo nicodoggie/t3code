@@ -4,8 +4,10 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { DesktopControlError } from "@t3tools/contracts";
 
 import * as ProcessRunner from "../processRunner.ts";
+import * as DesktopSession from "./DesktopSession.ts";
 
 const encodeRequest = Schema.encodeEffect(
   Schema.fromJsonString(
@@ -85,14 +87,19 @@ export class DesktopPrivateInput extends Context.Service<
   {
     readonly fill: (
       grantRef: string,
-    ) => Effect.Effect<{ readonly status: "filled" }, DesktopPrivateInputError>;
+      agentId: string,
+    ) => Effect.Effect<
+      { readonly status: "filled" },
+      DesktopPrivateInputError | DesktopControlError
+    >;
   }
 >()("t3/desktop/DesktopPrivateInput") {}
 
 const make = Effect.gen(function* () {
   const runner = yield* ProcessRunner.ProcessRunner;
   const env = yield* HostProcess.Environment;
-  const fill = Effect.fn("DesktopPrivateInput.fill")(function* (grantRef: string) {
+  const session = yield* DesktopSession.DesktopSession;
+  const fillValue = Effect.fn("DesktopPrivateInput.fillValue")(function* (grantRef: string) {
     const command = env.T3CODE_POC_PRIVATE_INPUT_CLIENT;
     if (!command || !env.T3CODE_POC_PRIVATE_INPUT_SOCKET) {
       return yield* new DesktopPrivateInputError({ reason: "not_configured" });
@@ -128,7 +135,11 @@ const make = Effect.gen(function* () {
     if (receipt.isError) return yield* new DesktopPrivateInputError({ reason: "invalid_response" });
     return { status: "filled" as const };
   });
-  return DesktopPrivateInput.of({ fill });
+  return DesktopPrivateInput.of({
+    fill: Effect.fn("DesktopPrivateInput.fill")((grantRef: string, agentId: string) =>
+      session.agent(agentId, fillValue(grantRef)),
+    ),
+  });
 });
 
 export const layer = Layer.effect(DesktopPrivateInput, make);

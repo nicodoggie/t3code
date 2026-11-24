@@ -10,6 +10,7 @@ import {
   AuthSettingsWriteScope,
   AuthSourceControlWriteScope,
   AuthTerminalOperateScope,
+  AuthTerminalReadScope,
   type AuthEnvironmentScope,
   mcpClientScopes,
 } from "./auth.ts";
@@ -19,6 +20,18 @@ import { WS_METHODS } from "./rpc.ts";
 
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
+  [WS_METHODS.managedDesktopCreate]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopStart]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopStop]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopUpdate]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopRequestDelete]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopCancelDelete]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopConfirmDelete]: AuthAccessWriteScope,
+  [WS_METHODS.desktopStatus]: AuthTerminalReadScope,
+  [WS_METHODS.desktopOpen]: AuthTerminalReadScope,
+  [WS_METHODS.subscribeDesktop]: AuthTerminalReadScope,
+  [WS_METHODS.desktopTakeControl]: AuthTerminalOperateScope,
+  [WS_METHODS.desktopReleaseControl]: AuthTerminalOperateScope,
   [WS_METHODS.providerAuthRemoveMethod]: AuthProvidersManageScope,
   // An MCP sign-in stores a credential for the agent, as an account sign-in does.
   [WS_METHODS.providerMcpSignInStart]: AuthProvidersManageScope,
@@ -114,6 +127,9 @@ export function clientRpcRequiredScopes(
   method: string,
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
+  if (method.startsWith("managedDesktop.") && Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)) {
+    return [AuthAccessWriteScope, AuthEnvironmentMaintainScope];
+  }
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);
     if (payload.mode === "worktree" && payload.threadId !== undefined)

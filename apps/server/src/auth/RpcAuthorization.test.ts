@@ -1,4 +1,5 @@
 import {
+  clientRpcRequiredScopes,
   AuthEnvironmentMaintainScope,
   AuthDiagnosticsReadScope,
   AuthFilesystemReadScope,
@@ -42,6 +43,32 @@ import * as RpcAuthorization from "./RpcAuthorization.ts";
 describe("RPC authorization scopes", () => {
   it("declares exactly one scope for every RPC in the server group", () => {
     expect(new Set(Object.keys(RPC_REQUIRED_SCOPES))).toEqual(new Set(WsRpcGroup.requests.keys()));
+  });
+
+  it("requires access management for managed desktop lifecycle, including human deletion", () => {
+    for (const method of [
+      WS_METHODS.managedDesktopAvailability,
+      WS_METHODS.managedDesktopList,
+      WS_METHODS.managedDesktopCreate,
+      WS_METHODS.managedDesktopStart,
+      WS_METHODS.managedDesktopStop,
+      WS_METHODS.managedDesktopUpdate,
+      WS_METHODS.managedDesktopRequestDelete,
+      WS_METHODS.managedDesktopCancelDelete,
+      WS_METHODS.managedDesktopConfirmDelete,
+    ])
+      expect(requiredScopeForRpcMethod(method)).toBe(AuthAccessWriteScope);
+  });
+
+  it("requires maintenance as well as access management for lifecycle mutations", () => {
+    expect(clientRpcRequiredScopes(WS_METHODS.managedDesktopConfirmDelete, {})).toEqual([
+      AuthAccessWriteScope,
+      AuthEnvironmentMaintainScope,
+    ]);
+    expect(clientRpcRequiredScopes(WS_METHODS.managedDesktopCreate, {})).toEqual([
+      AuthAccessWriteScope,
+      AuthEnvironmentMaintainScope,
+    ]);
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {

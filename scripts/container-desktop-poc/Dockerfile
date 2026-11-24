@@ -12,19 +12,26 @@ RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get install -y --no-install-recommends libatomic1 xserver-xorg-core xserver-xorg-video-dummy x11vnc mousepad galculator \
     && rm -rf /var/lib/apt/lists/*
 
-COPY package.json /opt/t3/package.json
+COPY scripts/container-desktop-poc/package.json /opt/t3/package.json
 RUN cd /opt/t3 && npm install --omit=dev --no-audit --no-fund
 RUN cd /opt/t3 && npm install --omit=dev --no-audit --no-fund undici@8.12.4 zod@4.6.7
 RUN apt-get update \
     && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
-COPY scripted-agent.mjs poc-settings.json /opt/t3/
-COPY xorg.conf /etc/X11/t3-poc.conf
-COPY supervisord.conf /etc/supervisor/supervisord.conf
-COPY start-service.sh /usr/local/bin/t3-poc-service
-COPY private-input-client.py /usr/local/bin/t3-private-input-client
+COPY scripts/container-desktop-poc/scripted-agent.mjs scripts/container-desktop-poc/poc-settings.json /opt/t3/
+COPY scripts/container-desktop-poc/xorg.conf /etc/X11/t3-poc.conf
+COPY scripts/container-desktop-poc/supervisord.conf /etc/supervisor/supervisord.conf
+COPY scripts/container-desktop-poc/start-service.sh /usr/local/bin/t3-poc-service
+COPY scripts/container-desktop-poc/private-input-client.py /usr/local/bin/t3-private-input-client
 RUN chmod 0755 /usr/local/bin/t3-poc-service /usr/local/bin/t3-private-input-client     && mkdir -p /run/user/1000 /home/cua/workspace     && chown -R cua:cua /run/user/1000 /home/cua
 
 ENV HOME=/home/cua USER=cua DISPLAY=:1     XDG_RUNTIME_DIR=/run/user/1000     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus     XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11     CUA_DRIVER_RS_TELEMETRY_ENABLED=0 NO_COLOR=1     T3CODE_POC_DESKTOP_DRIVER=/usr/local/libexec/openmausbot/cua-driver     T3CODE_POC_DESKTOP_SOCKET=/run/user/1000/t3-desktop.sock
 WORKDIR /home/cua/workspace
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]
+
+COPY apps/server/dist /opt/t3/dist
+COPY scripts/container-desktop-poc/managed-ready.mjs /opt/t3/managed-ready.mjs
+COPY scripts/container-desktop-poc/managed-entrypoint.sh /opt/t3/managed-entrypoint.sh
+ENTRYPOINT ["/bin/sh", "/opt/t3/managed-entrypoint.sh"]
+
+LABEL codes.t3.managed-desktop-runtime="1"

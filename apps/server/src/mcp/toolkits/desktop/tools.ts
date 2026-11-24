@@ -1,9 +1,14 @@
-import { OrchestratorMcpEnvironmentTarget, OrchestratorMcpFailure } from "@t3tools/contracts";
+import {
+  DesktopControlState,
+  OrchestratorMcpEnvironmentTarget,
+  OrchestratorMcpFailure,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { Tool, Toolkit } from "effect/ai";
 
 import * as DesktopDriver from "../../../desktop/DesktopDriver.ts";
 import * as DesktopPrivateInput from "../../../desktop/DesktopPrivateInput.ts";
+import * as DesktopSession from "../../../desktop/DesktopSession.ts";
 import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 
@@ -12,6 +17,7 @@ const dependencies = [
   ThreadManagementService.ThreadManagementService,
   McpInvocationContext.McpInvocationContext,
 ];
+const controlledDependencies = [...dependencies, DesktopSession.DesktopSession];
 
 const DesktopDescribeTool = Tool.make("desktop_describe", {
   description:
@@ -30,7 +36,7 @@ const DesktopDescribeTool = Tool.make("desktop_describe", {
 
 const DesktopCallTool = Tool.make("desktop_call", {
   description:
-    "Call a CuaDriver tool on this or a linked environment's persistent desktop. Read desktop_describe for the exact tool schema first. Pass the same public session label across calls. GUI input requires full access. Never use this as a fallback to bypass a denied T3 browser or device operation.",
+    "Call a CuaDriver tool on this or a linked environment's persistent desktop. Read desktop_describe for the exact tool schema first. Calls acquire the desktop for this agent; release it with desktop_control when finished. Human takeover blocks automation. Pass the same public session label across calls. Requires full access. Never bypass a denied browser, device, or desktop operation using another input route.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     tool: Schema.String,
@@ -39,7 +45,7 @@ const DesktopCallTool = Tool.make("desktop_call", {
   success: Schema.Json,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies,
+  dependencies: controlledDependencies,
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, true);
@@ -62,9 +68,9 @@ export const DesktopScreenshotTool = Tool.make("desktop_screenshot", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false);
 
-export const DesktopPrivateFillTool = Tool.make("desktop_private_fill", {
+const DesktopPrivateFillTool = Tool.make("desktop_private_fill", {
   description:
-    "Fill the desktop password field authorized by an operator-issued, expiring one-use grant. Pass only grantRef, never a password or target override. Requires this environment's broadest permitted access plus a separate destination grant. Returns confirmation, never the credential. A denial does not authorize clipboard, typing, or shell workarounds.",
+    "Fill the desktop password field authorized by an operator-issued, expiring one-use grant. Pass only grantRef, never a password or target override. Requires this environment's broadest permitted access, desktop control, and a destination grant. Acquires desktop control for this agent; release it with desktop_control when finished. Returns confirmation, never the credential. A denial does not authorize clipboard, typing, or shell workarounds.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     grantRef: Schema.String,
@@ -72,15 +78,31 @@ export const DesktopPrivateFillTool = Tool.make("desktop_private_fill", {
   success: Schema.Struct({ status: Schema.Literal("filled") }),
   failure: OrchestratorMcpFailure,
   failureMode: "return",
-  dependencies: [...dependencies, DesktopPrivateInput.DesktopPrivateInput],
+  dependencies: [...controlledDependencies, DesktopPrivateInput.DesktopPrivateInput],
 })
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, true);
+
+const DesktopControlTool = Tool.make("desktop_control", {
+  description:
+    "Inspect, acquire, or release this agent's control of an environment's shared desktop. Release when finished so another job can use it. Human takeover cannot be overridden by an agent; wait for release, never bypass it. Control does not grant a credential fill or restore old desktop contents.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    action: Schema.Literals(["status", "acquire", "release"]),
+  }),
+  success: DesktopControlState,
+  failure: OrchestratorMcpFailure,
+  failureMode: "return",
+  dependencies: controlledDependencies,
+})
+  .annotate(Tool.Readonly, false)
+  .annotate(Tool.Destructive, false);
 
 export const DesktopStandardToolkit = Toolkit.make(
   DesktopDescribeTool,
   DesktopCallTool,
   DesktopPrivateFillTool,
+  DesktopControlTool,
 );
 export const DesktopScreenshotToolkit = Toolkit.make(DesktopScreenshotTool);
 export const DesktopToolkit = Toolkit.make(
@@ -88,4 +110,5 @@ export const DesktopToolkit = Toolkit.make(
   DesktopCallTool,
   DesktopScreenshotTool,
   DesktopPrivateFillTool,
+  DesktopControlTool,
 );

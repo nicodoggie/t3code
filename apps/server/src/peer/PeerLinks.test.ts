@@ -813,6 +813,20 @@ it.effect(
         expect(
           yield* a.links.link({ url: b.url, pairingCode: renewal.credential, access: "auto" }),
         ).toMatchObject({ urls: [b.url] });
+        const localPairing = yield* b.auth.issuePairingCredential();
+        const localUrl = b.url.replace("127.0.0.1", "localhost");
+        expect(
+          yield* a.links.link(
+            {
+              url: localUrl,
+              pairingCode: localPairing.credential,
+              access: "auto",
+              expectedEnvironmentId: box.environmentId,
+            },
+            { allowLoopback: true },
+          ),
+        ).toMatchObject({ environmentId: box.environmentId, urls: [localUrl] });
+        expect((yield* a.links.resolve(box.environmentId)).url).toBe(localUrl);
       }),
     ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

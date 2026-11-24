@@ -3,6 +3,14 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./state/managedDesktop": {
+      "types": "./src/state/managedDesktop.ts",
+      "default": "./src/state/managedDesktop.ts"
+    },
+    "./state/desktop": {
+      "types": "./src/state/desktop.ts",
+      "default": "./src/state/desktop.ts"
+    },
     "./pull-request-diff-fold": {
       "types": "./src/pullRequestDiffFold.ts",
       "default": "./src/pullRequestDiffFold.ts"

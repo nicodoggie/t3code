@@ -6,6 +6,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ProcessRunner from "../processRunner.ts";
 import * as DesktopPrivateInput from "./DesktopPrivateInput.ts";
+import * as DesktopSession from "./DesktopSession.ts";
 
 const receipt = (status: string, reason: string, isError = false) =>
   JSON.stringify({
@@ -16,6 +17,7 @@ const receipt = (status: string, reason: string, isError = false) =>
 const fixture = (options: { configured?: boolean; stdout?: string; code?: number } = {}) => {
   const invocations: ProcessRunner.ProcessRunInput[] = [];
   const layer = DesktopPrivateInput.layer.pipe(
+    Layer.provideMerge(DesktopSession.layer),
     Layer.provide(
       Layer.succeed(ProcessRunner.ProcessRunner, {
         run: (input) => {
@@ -54,7 +56,14 @@ it.effect(
     const { layer, invocations } = fixture();
     return Effect.gen(function* () {
       const input = yield* DesktopPrivateInput.DesktopPrivateInput;
-      expect(yield* input.fill("grant:operator-approved")).toEqual({ status: "filled" });
+      const control = yield* DesktopSession.DesktopSession;
+      yield* control.takeHuman("operator");
+      expect((yield* input.fill("grant:operator-approved", "job").pipe(Effect.flip)).reason).toBe(
+        "human_control",
+      );
+      expect(invocations).toEqual([]);
+      yield* control.releaseHuman("operator");
+      expect(yield* input.fill("grant:operator-approved", "job")).toEqual({ status: "filled" });
       expect(invocations[0]).toMatchObject({
         command: "/opt/desktop/private-input-client",
         args: [],
@@ -73,7 +82,7 @@ it.effect("fails closed without explicit environment-local configuration", () =>
   const { layer, invocations } = fixture({ configured: false });
   return Effect.gen(function* () {
     const input = yield* DesktopPrivateInput.DesktopPrivateInput;
-    expect((yield* input.fill("grant").pipe(Effect.flip)).reason).toBe("not_configured");
+    expect((yield* input.fill("grant", "job").pipe(Effect.flip)).reason).toBe("not_configured");
     expect(invocations).toEqual([]);
   }).pipe(Effect.provide(layer));
 });
@@ -92,7 +101,7 @@ it.effect(
         const { layer } = fixture(scenario);
         const error = yield* Effect.gen(function* () {
           const input = yield* DesktopPrivateInput.DesktopPrivateInput;
-          return yield* input.fill("grant").pipe(Effect.flip);
+          return yield* input.fill("grant", "job").pipe(Effect.flip);
         }).pipe(Effect.provide(layer));
         expect(error.reason).toBe(scenario.reason);
         expect(JSON.stringify(error)).not.toContain("DO_NOT_REFLECT");

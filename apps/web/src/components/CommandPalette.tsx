@@ -1,3 +1,4 @@
+import { openEnvironmentDesktop } from "./EnvironmentDesktop";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { decodeMsg, msg, T, useGT, useMessages, Var } from "gt-react";
 import { m, type MessageResolver } from "../i18n/messages";
@@ -1584,6 +1585,28 @@ function OpenCommandPaletteDialog(props: {
           },
         });
         if (refreshed._tag === "Failure") throw squashAtomCommandFailure(refreshed);
+      },
+    });
+  }
+
+  const desktopEnvironmentId = currentProjectEnvironmentId ?? primaryEnvironmentId;
+  if (
+    desktopEnvironmentId &&
+    environments.some(
+      (environment) =>
+        environment.environmentId === desktopEnvironmentId &&
+        environment.serverConfig?.environment.capabilities.desktop,
+    )
+  ) {
+    actionItems.push({
+      kind: "action",
+      value: "action:open-desktop",
+      searchTerms: ["desktop", "environment"],
+      title: gt("Open desktop"),
+      icon: <PlugIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "desktop.open",
+      run: async () => {
+        openEnvironmentDesktop(desktopEnvironmentId);
       },
     });
   }

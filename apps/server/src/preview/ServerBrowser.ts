@@ -1,3 +1,5 @@
+import * as DesktopSession from "../desktop/DesktopSession.ts";
+import * as DesktopViewer from "../desktop/DesktopViewer.ts";
 // @effect-diagnostics nodeBuiltinImport:off globalDate:off globalTimers:off - Playwright callbacks run outside the Effect runtime.
 // Screencasts ignore emulated device scale; real 2x keeps captures sharp.
 // --disable-gpu uses cheaper software compositing while preserving SwiftShader WebGL.
@@ -271,6 +273,27 @@ export type ProfileReporter = (input: PreviewReportProfilesInput) => Effect.Effe
 export class ServerBrowser extends Context.Service<
   ServerBrowser,
   {
+    readonly desktopSession: Effect.Effect<DesktopSession.DesktopSession["Service"]>;
+    readonly resetDesktopInput: (
+      operatorId: string,
+    ) => Effect.Effect<void, import("@t3tools/contracts").DesktopControlError>;
+    readonly openDesktop: Effect.Effect<
+      void,
+      import("@t3tools/contracts").DesktopViewerError | ServerBrowserLaunchError
+    >;
+    readonly attachDesktopViewer: (input: {
+      readonly operatorId: string;
+      readonly canOperate: boolean;
+      readonly maxWidth: number;
+      readonly maxHeight: number;
+      readonly quality: number;
+    }) => Effect.Effect<
+      ServerBrowserViewer,
+      | import("@t3tools/contracts").DesktopViewerError
+      | ServerBrowserLaunchError
+      | ServerBrowserTabNotFoundError,
+      Scope.Scope
+    >;
     readonly attachViewer: (input: {
       readonly threadId: string;
       readonly tabId: string;
@@ -576,6 +599,7 @@ const CLIPBOARD_SCRIPT = `(() => {
 })();`;
 
 const make = Effect.gen(function* () {
+  const desktopSession = yield* DesktopSession.DesktopSession;
   const config = yield* ServerConfig.ServerConfig;
   const host = { platform: yield* HostProcess.Platform, arch: yield* HostProcess.Architecture };
   const manager = yield* PreviewManager.PreviewManager;
@@ -596,6 +620,8 @@ const make = Effect.gen(function* () {
   const agentScope = yield* AgentScope;
   const launchersDir = NodePath.join(config.stateDir, "server-browser", "launchers");
 
+  const desktopOwner = `desktop-viewer:${NodeCrypto.randomUUID()}`;
+  const desktopInputReleases = new Map<string, () => Promise<void>>();
   const tabs = new Map<string, ServerTab>();
   const pendingTabs = new Map<
     string,
@@ -706,6 +732,7 @@ const make = Effect.gen(function* () {
   };
 
   const broadcastControl = (tab: ServerTab) => {
+    if (tab.threadId === desktopOwner) return;
     updateFileChooserInterception(tab);
     for (const viewer of tab.viewers)
       viewer.push({
@@ -735,6 +762,7 @@ const make = Effect.gen(function* () {
   };
 
   const report = (tab: ServerTab, navStatus: PreviewNavStatus) => {
+    if (tab.threadId === desktopOwner) return;
     const generation = tab.navigationGeneration;
     const loadError = tab.loadError;
     void tab.cdp
@@ -830,11 +858,13 @@ const make = Effect.gen(function* () {
             environmentId,
             connectionId,
             focused: true,
-            liveTabs: [...tabs.values()].map((tab) => ({
-              threadId: tab.threadId,
-              tabId: tab.tabId,
-              visible: tab.viewers.size > 0,
-            })),
+            liveTabs: [...tabs.values()]
+              .filter((tab) => tab.threadId !== desktopOwner)
+              .map((tab) => ({
+                threadId: tab.threadId,
+                tabId: tab.tabId,
+                visible: tab.viewers.size > 0,
+              })),
           }),
         ),
       ),
@@ -1377,10 +1407,16 @@ const make = Effect.gen(function* () {
       tab.dialog = dialog;
       broadcastControl(tab);
     });
-    page.on("download", (download) => void saveDownload(tab, download));
+    page.on("download", (download) => {
+      if (tab.threadId === desktopOwner) void download.cancel();
+      else void saveDownload(tab, download);
+    });
     updateFileChooserInterception(tab);
     // Popups become tabs and keep `window.opener`, so sign-in popups can report back.
-    page.on("popup", (popup) => void adoptPopup(tab, popup));
+    page.on("popup", (popup) => {
+      if (tab.threadId === desktopOwner) void popup.close();
+      else void adoptPopup(tab, popup);
+    });
     const key = tabKey(tab.threadId, tab.tabId);
     if (closedPendingTabs.delete(key)) {
       if (desktop) {
@@ -1589,6 +1625,7 @@ const make = Effect.gen(function* () {
   const setChooserFiles = async (
     input: Parameters<ServerBrowser["Service"]["answerFileChooser"]>[0],
   ) => {
+    if (input.threadId === desktopOwner) return false;
     const tab = tabs.get(tabKey(input.threadId, input.tabId));
     const open = tab?.fileChooser;
     if (
@@ -1640,6 +1677,7 @@ const make = Effect.gen(function* () {
 
   const openDownload: ServerBrowser["Service"]["openDownload"] = (input) =>
     Effect.sync(() => {
+      if (input.threadId === desktopOwner) return Option.none();
       const download = tabs
         .get(tabKey(input.threadId, input.tabId))
         ?.downloads.find((candidate) => candidate.id === input.downloadId);
@@ -2979,9 +3017,10 @@ const make = Effect.gen(function* () {
   const handleRequest = (connectionId: string, request: PreviewAutomationRequest) =>
     Effect.tryPromise({
       try: () =>
-        runOperation(request, performance.now() + request.timeoutMs).finally(() =>
-          markUsed(request),
-        ),
+        (request.threadId === desktopOwner
+          ? Promise.reject(new Error("Private desktop surface"))
+          : runOperation(request, performance.now() + request.timeoutMs)
+        ).finally(() => markUsed(request)),
       catch: ServerBrowserPage.toOperationError,
     }).pipe(
       Effect.match({
@@ -3157,7 +3196,30 @@ const make = Effect.gen(function* () {
       }
       case "text":
         if (typeof message.text === "string" && message.text.length > 0) {
-          await session.send("Input.insertText", { text: message.text.slice(0, 10_000) });
+          const text = message.text.slice(0, 10_000);
+          if (tab.threadId === desktopOwner) {
+            // noVNC needs its keyboard textarea for text and real Return keys for line breaks.
+            await tab.page.locator("#noVNC_keyboardinput").focus();
+            for (const [index, line] of text.split(/\r\n|\r|\n/).entries()) {
+              if (index > 0) {
+                await session.send("Input.dispatchKeyEvent", {
+                  type: "keyDown",
+                  key: "Enter",
+                  code: "Enter",
+                  windowsVirtualKeyCode: 13,
+                  text: "\r",
+                  unmodifiedText: "\r",
+                });
+                await session.send("Input.dispatchKeyEvent", {
+                  type: "keyUp",
+                  key: "Enter",
+                  code: "Enter",
+                  windowsVirtualKeyCode: 13,
+                });
+              }
+              if (line) await session.send("Input.insertText", { text: line });
+            }
+          } else await session.send("Input.insertText", { text });
         }
         return;
       case "resize": {
@@ -3236,9 +3298,10 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const attachViewer: ServerBrowser["Service"]["attachViewer"] = Effect.fn(
-    "ServerBrowser.attachViewer",
-  )(function* (input) {
+  const attachViewerInternal = Effect.fn("ServerBrowser.attachViewer")(function* (
+    input: Parameters<ServerBrowser["Service"]["attachViewer"]>[0],
+    desktopOperator?: string,
+  ) {
     const tab = yield* findTab(input.threadId, input.tabId);
     const output = yield* Queue.make<ServerBrowserViewerOutput>({
       capacity: VIEWER_OUTPUT_LIMIT,
@@ -3323,19 +3386,38 @@ const make = Effect.gen(function* () {
     yield* Effect.acquireRelease(
       Effect.sync(() => {
         tab.viewers.add(viewer);
+        if (desktopOperator !== undefined)
+          desktopInputReleases.set(viewer.id, () => releaseViewerInput(viewer, session));
         tab.viewerAttached?.resolve();
         tab.viewerAttached = null;
         reportLiveTabs();
       }),
       () =>
         Effect.promise(async () => {
-          await tab.control.disconnect(viewer.id, () => releaseViewerInput(viewer, session));
+          await tab.control.disconnect(viewer.id, () =>
+            desktopOperator === undefined
+              ? releaseViewerInput(viewer, session)
+              : runPromise(
+                  desktopSession
+                    .human(
+                      desktopOperator,
+                      Effect.promise(() => releaseViewerInput(viewer, session)),
+                    )
+                    .pipe(Effect.ignore),
+                ),
+          );
+          desktopInputReleases.delete(viewer.id);
           tab.viewers.delete(viewer);
           broadcastControl(tab);
           reportLiveTabs();
         }),
     );
-    if (input.canOperate && tab.control.agentId === null && tab.control.controller === null) {
+    if (
+      desktopOperator === undefined &&
+      input.canOperate &&
+      tab.control.agentId === null &&
+      tab.control.controller === null
+    ) {
       yield* Effect.promise(() => tab.control.take(viewer.id));
     }
     broadcastControl(tab);
@@ -3414,11 +3496,16 @@ const make = Effect.gen(function* () {
     if (!screencastStarted) yield* Effect.forkScoped(Effect.promise(pushStill));
     return {
       output,
+      push: viewer.push,
       input: (raw: unknown) =>
         Effect.promise(async () => {
           if (!viewer.canOperate) return;
           const message = asRecord(raw);
           if (!message) return;
+          if (desktopOperator !== undefined) {
+            await dispatchViewerInput(tab, session, viewer, message);
+            return;
+          }
           try {
             if (message.type === "takeControl") {
               const taking = tab.control.take(viewer.id);
@@ -3482,7 +3569,7 @@ const make = Effect.gen(function* () {
             broadcastControl(tab);
           }
         }),
-    } satisfies ServerBrowserViewer;
+    } satisfies ServerBrowserViewer & Pick<ViewerState, "push">;
   });
 
   // Subscribe before forking: a forked stream subscribes only once it runs, so a tab opened
@@ -3578,8 +3665,99 @@ const make = Effect.gen(function* () {
       catch: (cause) => new PreviewClearProfileError({ profileId, cause }),
     });
 
+  const desktopTab = NodeCrypto.randomUUID();
+  let openingDesktop: Promise<ServerTab> | undefined;
+  const openDesktop = Effect.gen(function* () {
+    const url = yield* DesktopViewer.viewerUrl;
+    yield* Effect.tryPromise({
+      try: () =>
+        (openingDesktop ??= createTab({
+          threadId: desktopOwner,
+          tabId: desktopTab,
+          navStatus: { _tag: "Loading", url, title: "Desktop" },
+          canGoBack: false,
+          canGoForward: false,
+          headless: true,
+          runtime: "server",
+          updatedAt: "1970-01-01T00:00:00.000Z",
+        }).catch((error) => {
+          openingDesktop = undefined;
+          throw error;
+        })),
+      catch: (cause) => new ServerBrowserLaunchError({ cause }),
+    });
+  });
+  const attachDesktopViewer: ServerBrowser["Service"]["attachDesktopViewer"] = Effect.fn(
+    "ServerBrowser.attachDesktopViewer",
+  )(function* (input) {
+    const changes = yield* desktopSession.changes;
+    yield* openDesktop;
+    const viewer = yield* attachViewerInternal(
+      { ...input, threadId: desktopOwner, tabId: desktopTab },
+      input.operatorId,
+    );
+    const reportControl = Effect.gen(function* () {
+      const state = yield* desktopSession.status(input.operatorId);
+      viewer.push({
+        _tag: "control",
+        canOperate: input.canOperate,
+        controller:
+          state.owner === "human"
+            ? state.canOperate
+              ? "you"
+              : "another-viewer"
+            : state.owner === "agent"
+              ? "agent"
+              : "unclaimed",
+        generation: state.generation,
+        dialog: null,
+      });
+    });
+    yield* reportControl;
+    yield* Stream.fromSubscription(changes).pipe(
+      Stream.runForEach(() => reportControl),
+      Effect.forkScoped,
+    );
+    return {
+      output: viewer.output,
+      input: (raw) => {
+        const message = asRecord(raw);
+        if (
+          !input.canOperate ||
+          !message ||
+          !["mouse", "wheel", "key", "text"].includes(String(message.type)) ||
+          typeof message.generation !== "number"
+        )
+          return Effect.void;
+        return desktopSession
+          .human(input.operatorId, viewer.input(raw), message.generation)
+          .pipe(Effect.ignore);
+      },
+    };
+  });
+
   return ServerBrowser.of({
-    attachViewer,
+    desktopSession: Effect.succeed(desktopSession),
+    resetDesktopInput: Effect.fn("ServerBrowser.resetDesktopInput")(function* (operatorId) {
+      const state = yield* desktopSession.status(operatorId);
+      if (state.owner !== "human" || !state.canOperate) return;
+      yield* desktopSession.human(
+        operatorId,
+        Effect.promise(async () => {
+          for (const release of desktopInputReleases.values()) await release();
+        }),
+        state.generation,
+      );
+    }),
+    openDesktop,
+    attachDesktopViewer,
+    attachViewer: Effect.fn("ServerBrowser.attachViewer")((input) =>
+      input.threadId === desktopOwner
+        ? Effect.fail(
+            new ServerBrowserTabNotFoundError({ threadId: input.threadId, tabId: input.tabId }),
+          )
+        : attachViewerInternal(input),
+    ),
     clearProfile,
     profileReporter,
     openDownload,
@@ -3587,4 +3765,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(ServerBrowser, make);
+export const layer = Layer.effect(ServerBrowser, make).pipe(Layer.provide(DesktopSession.layer));

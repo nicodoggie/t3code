@@ -4419,3 +4419,115 @@ it.live("a page's title change without navigation reaches its session", () =>
     }).pipe(Effect.provide(layer));
   }).pipe(Effect.scoped),
 );
+
+it.effect(
+  "environment desktop viewers share explicit generation control and stay outside user previews",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const browser = yield* ServerBrowser.ServerBrowser;
+        const control = yield* browser.desktopSession;
+        const manager = yield* Manager.PreviewManager;
+        const options = { canOperate: true, maxWidth: 1280, maxHeight: 800, quality: 70 };
+        const initial = yield* control.takeHuman("human-a");
+        const first = yield* browser.attachDesktopViewer({ ...options, operatorId: "human-a" });
+        expect(contexts[0]!.page.goto).toHaveBeenCalledWith(
+          "http://localhost:6901/vnc.html?autoconnect=true&resize=scale",
+          expect.anything(),
+        );
+        contexts[0]!.page.locator.mockImplementation(() => ({ focus: vi.fn(async () => {}) }));
+        const second = yield* browser.attachDesktopViewer({ ...options, operatorId: "human-b" });
+        const reader = yield* browser.attachDesktopViewer({
+          ...options,
+          operatorId: "human-a",
+          canOperate: false,
+        });
+        const nextControl = Effect.fn(function* (viewer: ServerBrowser.ServerBrowserViewer) {
+          for (;;) {
+            const message = yield* Queue.take(viewer.output);
+            if (message._tag === "control") return message;
+          }
+        });
+        expect(yield* nextControl(first)).toMatchObject({
+          controller: "you",
+          generation: initial.generation,
+        });
+        expect(yield* nextControl(second)).toMatchObject({
+          controller: "another-viewer",
+          generation: initial.generation,
+        });
+        expect((yield* manager.list({ threadId: scope.thread.threadId })).sessions).toEqual([]);
+        const before = yield* control.takeHuman("human-a");
+        expect(yield* nextControl(first)).toMatchObject({
+          controller: "you",
+          generation: before.generation,
+        });
+        const typed = (text: string, generation = before.generation) => ({
+          type: "text",
+          text,
+          generation,
+        });
+        yield* reader.input(typed("read-only"));
+        yield* first.input({
+          type: "navigate",
+          url: "https://example.com",
+          generation: before.generation,
+        });
+        yield* first.input(typed("first"));
+        yield* second.input(typed("wrong-human"));
+        const after = yield* control.takeHuman("human-b");
+        yield* first.input(typed("stale-human"));
+        yield* second.input(typed("stale-generation"));
+        yield* second.input(typed("second", after.generation));
+        const calls = contexts.flatMap((context) =>
+          context.sessions.flatMap((session) => session.send.mock.calls),
+        );
+        expect(
+          calls.filter(([method]) => method === "Input.insertText").map(([, args]) => args),
+        ).toEqual([{ text: "first" }, { text: "second" }]);
+        expect(contexts[0]!.page.locator).toHaveBeenCalledWith("#noVNC_keyboardinput");
+        const reconnected = yield* browser.attachDesktopViewer({
+          ...options,
+          operatorId: "human-b",
+        });
+        expect((yield* control.status("human-b")).canOperate).toBe(true);
+        yield* reconnected.input(typed("reconnected", after.generation));
+        yield* reconnected.input(typed("line one\r\nline two\n", after.generation));
+        const textCalls = contexts[0]!.sessions.flatMap((session) => session.send.mock.calls);
+        expect(textCalls.filter(([method]) => method === "Input.insertText").slice(-2)).toEqual([
+          ["Input.insertText", { text: "line one" }],
+          ["Input.insertText", { text: "line two" }],
+        ]);
+        expect(
+          textCalls
+            .filter(([method]) => method === "Input.dispatchKeyEvent")
+            .map(([, args]) => args),
+        ).toMatchObject([
+          { key: "Enter", type: "keyDown" },
+          { key: "Enter", type: "keyUp" },
+          { key: "Enter", type: "keyDown" },
+          { key: "Enter", type: "keyUp" },
+        ]);
+        yield* reconnected.input({
+          type: "key",
+          action: "down",
+          key: "Shift",
+          code: "ShiftLeft",
+          generation: after.generation,
+        });
+        yield* browser.resetDesktopInput("human-b");
+        expect(contexts[0]!.sessions.at(-1)!.send).toHaveBeenCalledWith("Input.dispatchKeyEvent", {
+          type: "keyUp",
+          key: "Shift",
+          code: "ShiftLeft",
+        });
+        yield* control.releaseHuman("human-b");
+        expect((yield* control.status()).owner).toBe("none");
+      }),
+    ).pipe(
+      Effect.provide(layer),
+      Effect.provideService(HostProcess.Environment, {
+        T3CODE_DESKTOP_VIEWER_URL: "http://localhost:6901/vnc.html?autoconnect=true&resize=scale",
+      }),
+    ),
+);

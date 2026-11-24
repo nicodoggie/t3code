@@ -1,3 +1,7 @@
+import * as DesktopSession from "../desktop/DesktopSession.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeServices from "@effect/platform-node/NodeServices";
@@ -7,6 +11,8 @@ import {
   AuthOrchestrationReadScope,
   AuthPreviewOperateScope,
   AuthSessionId,
+  AuthTerminalReadScope,
+  AuthTerminalOperateScope,
   PREVIEW_STREAM_HOST_SETUP_CLOSE_CODE,
   PreviewStreamHostSetup,
   type AuthEnvironmentScope,
@@ -25,8 +31,17 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as SessionStore from "../auth/SessionStore.ts";
 import * as PreviewBrowserHost from "./PreviewBrowserHost.ts";
 import * as ServerBrowser from "./ServerBrowser.ts";
-import { routeLayer } from "./ServerBrowserStream.ts";
+import { routeLayer as liveRouteLayer } from "./ServerBrowserStream.ts";
 
+const routeLayer = liveRouteLayer.pipe(
+  Layer.provide(
+    Layer.mergeAll(
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(ServerSettings.ServerSettingsService)({}),
+      Layer.mock(PeerLinks.PeerLinks)({}),
+    ),
+  ),
+);
 const platformLayer = NodeHttpPlatform.layer.pipe(Layer.provideMerge(NodeServices.layer));
 
 const makeAuth = (
@@ -79,91 +94,109 @@ const mutations = [
 ];
 
 it.effect.each([
-  { hasOperateScope: false, interactive: true },
-  { hasOperateScope: true, interactive: true },
-  { hasOperateScope: true, interactive: false },
-])("streams frames and acks while gating page mutations (%s)", ({ hasOperateScope, interactive }) =>
-  Effect.gen(function* () {
-    const canOperate = hasOperateScope && interactive;
-    const scopes = hasOperateScope
-      ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
-      : [AuthOrchestrationReadScope];
-    const auth = makeAuth(scopes);
-    const inputs: unknown[] = [];
-    const attachments: Parameters<ServerBrowser.ServerBrowser["Service"]["attachViewer"]>[0][] = [];
-    const acked = Promise.withResolvers<void>();
-    const frame = new Uint8Array([255, 216, 255, 217]);
-    const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
-    yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
-    yield* Queue.offer(output, {
-      _tag: "frame",
-      data: frame,
-      ack: Effect.sync(() => acked.resolve()),
-    });
-    const browser = ServerBrowser.ServerBrowser.of({
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: () => Effect.succeed(false),
-      attachViewer: (input) =>
-        Effect.sync(() => {
-          attachments.push(input);
-          return {
-            output,
-            input: (message) => Effect.sync(() => void inputs.push(message)),
-          };
-        }),
-    });
-    const services = yield* Layer.build(
-      HttpRouter.serve(
-        routeLayer.pipe(
-          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-          Layer.provide(platformLayer),
-        ),
-        { disableListenLog: true },
-      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
-    );
-    const server = Context.get(services, HttpServer.HttpServer);
-    const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
-    const resource = `/api/preview-stream/ws?threadId=thread&tabId=tab&wsTicket=one-use-ticket${interactive ? "" : "&interactive=false"}`;
-    const received = Promise.withResolvers<void>();
-    const socket = yield* Effect.acquireRelease(
-      Effect.sync(() => new WebSocket(`${origin}${resource}`)),
-      (socket) => Effect.sync(() => socket.close()),
-    );
-    socket.binaryType = "arraybuffer";
-    const viewports: unknown[] = [];
-    const frames: Uint8Array[] = [];
-    socket.addEventListener("error", () => received.reject(new Error("stream failed")));
-    socket.addEventListener("message", (event) => {
-      if (typeof event.data === "string") {
-        viewports.push(JSON.parse(event.data));
-        return;
-      }
-      frames.push(new Uint8Array(event.data as ArrayBuffer));
-      for (const message of mutations) socket.send(JSON.stringify(message));
-      socket.send("malformed input");
-      socket.send(JSON.stringify({ type: "ack" }));
-      received.resolve();
-    });
-    yield* Effect.promise(() => received.promise);
-    // The socket ack follows every mutation, providing a barrier without sleeps.
-    yield* Effect.promise(() => acked.promise);
-    expect(frames).toEqual([frame]);
-    expect(viewports).toEqual([{ type: "viewport", width: 1280, height: 800 }]);
-    expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
-    expect(attachments).toEqual([
-      {
-        threadId: "thread",
-        tabId: "tab",
-        maxWidth: 1280,
-        maxHeight: 800,
-        quality: 70,
-        canOperate,
-      },
-    ]);
-    expect(auth.requests).toEqual([resource]);
-  }),
+  { hasOperateScope: false, interactive: true, desktop: false },
+  { hasOperateScope: true, interactive: true, desktop: false },
+  { hasOperateScope: true, interactive: false, desktop: false },
+  { hasOperateScope: false, interactive: true, desktop: true },
+  { hasOperateScope: true, interactive: true, desktop: true },
+  { hasOperateScope: true, interactive: false, desktop: true },
+])(
+  "streams frames and acks while gating page mutations (%s)",
+  ({ hasOperateScope, interactive, desktop }) =>
+    Effect.gen(function* () {
+      const canOperate = hasOperateScope && interactive;
+      const scopes = desktop
+        ? hasOperateScope
+          ? [AuthTerminalReadScope, AuthTerminalOperateScope]
+          : [AuthTerminalReadScope]
+        : hasOperateScope
+          ? [AuthOrchestrationReadScope, AuthPreviewOperateScope]
+          : [AuthOrchestrationReadScope];
+      const auth = makeAuth(scopes);
+      const inputs: unknown[] = [];
+      const attachments: unknown[] = [];
+      const acked = Promise.withResolvers<void>();
+      const frame = new Uint8Array([255, 216, 255, 217]);
+      const output = yield* Queue.make<ServerBrowser.ServerBrowserViewerOutput>();
+      yield* Queue.offer(output, { _tag: "viewport", width: 1280, height: 800 });
+      yield* Queue.offer(output, {
+        _tag: "frame",
+        data: frame,
+        ack: Effect.sync(() => acked.resolve()),
+      });
+      const browser = ServerBrowser.ServerBrowser.of({
+        desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+        openDesktop: Effect.void,
+        resetDesktopInput: () => Effect.void,
+        attachDesktopViewer: (input) =>
+          Effect.sync(() => {
+            attachments.push(input);
+            return { output, input: (message) => Effect.sync(() => void inputs.push(message)) };
+          }),
+        clearProfile: () => Effect.void,
+        profileReporter: Effect.succeed(() => Effect.void),
+        openDownload: () => Effect.succeedNone,
+        answerFileChooser: () => Effect.succeed(false),
+        attachViewer: (input) =>
+          Effect.sync(() => {
+            attachments.push(input);
+            return {
+              output,
+              input: (message) => Effect.sync(() => void inputs.push(message)),
+            };
+          }),
+      });
+      const services = yield* Layer.build(
+        HttpRouter.serve(
+          routeLayer.pipe(
+            Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
+            Layer.provide(platformLayer),
+          ),
+          { disableListenLog: true },
+        ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
+      );
+      const server = Context.get(services, HttpServer.HttpServer);
+      const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
+      const resource = `/api/preview-stream/ws?${desktop ? "surface=desktop" : "threadId=thread&tabId=tab"}&wsTicket=one-use-ticket${interactive ? "" : "&interactive=false"}`;
+      const received = Promise.withResolvers<void>();
+      const socket = yield* Effect.acquireRelease(
+        Effect.sync(() => new WebSocket(`${origin}${resource}`)),
+        (socket) => Effect.sync(() => socket.close()),
+      );
+      socket.binaryType = "arraybuffer";
+      const viewports: unknown[] = [];
+      const frames: Uint8Array[] = [];
+      socket.addEventListener("error", () => received.reject(new Error("stream failed")));
+      socket.addEventListener("message", (event) => {
+        if (typeof event.data === "string") {
+          viewports.push(JSON.parse(event.data));
+          return;
+        }
+        frames.push(new Uint8Array(event.data as ArrayBuffer));
+        for (const message of mutations) socket.send(JSON.stringify(message));
+        socket.send("malformed input");
+        socket.send(JSON.stringify({ type: "ack" }));
+        received.resolve();
+      });
+      yield* Effect.promise(() => received.promise);
+      // The socket ack follows every mutation, providing a barrier without sleeps.
+      yield* Effect.promise(() => acked.promise);
+      expect(frames).toEqual([frame]);
+      expect(viewports).toEqual([{ type: "viewport", width: 1280, height: 800 }]);
+      expect(inputs).toEqual(canOperate ? [...mutations, null] : []);
+      expect(attachments).toEqual([
+        {
+          ...(desktop
+            ? { operatorId: "stream-test", threadId: "", tabId: "" }
+            : { threadId: "thread", tabId: "tab" }),
+          maxWidth: 1280,
+          maxHeight: 800,
+          quality: 70,
+          canOperate,
+        },
+      ]);
+      expect(auth.requests).toEqual([resource]);
+    }),
 );
 
 it.effect("sends replies ahead of stale frames and only the newest frame after an ack", () =>
@@ -177,6 +210,10 @@ it.effect("sends replies ahead of stale frames and only the newest frame after a
       ack: Effect.sync(() => void released.push(id)),
     });
     const browser = ServerBrowser.ServerBrowser.of({
+      desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+      openDesktop: Effect.void,
+      resetDesktopInput: () => Effect.void,
+      attachDesktopViewer: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
@@ -257,6 +294,10 @@ it.effect.each([
     const auth = makeAuth(testCase.scopes, testCase.error);
     let attachments = 0;
     const browser = ServerBrowser.ServerBrowser.of({
+      desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+      openDesktop: Effect.void,
+      resetDesktopInput: () => Effect.void,
+      attachDesktopViewer: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
@@ -298,6 +339,10 @@ it.effect("serves a tab's download only to an authorized session", () =>
     yield* fs.writeFileString(path, "report contents");
     const requests: Array<unknown> = [];
     const browser = ServerBrowser.ServerBrowser.of({
+      desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+      openDesktop: Effect.void,
+      resetDesktopInput: () => Effect.void,
+      attachDesktopViewer: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: (input) =>
@@ -346,6 +391,10 @@ it.effect("passes uploaded files to the page's open picker and needs operate sco
   Effect.gen(function* () {
     const answers: Array<{ chooserId: string; files: Array<{ name: string; text: string }> }> = [];
     const browser = ServerBrowser.ServerBrowser.of({
+      desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+      openDesktop: Effect.void,
+      resetDesktopInput: () => Effect.void,
+      attachDesktopViewer: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,
@@ -415,6 +464,10 @@ it.effect.each([
 ])("tells viewers the command that sets up the host ($need)", ({ error, need }) =>
   Effect.gen(function* () {
     const browser = ServerBrowser.ServerBrowser.of({
+      desktopSession: DesktopSession.DesktopSession.pipe(Effect.provide(DesktopSession.layer)),
+      openDesktop: Effect.void,
+      resetDesktopInput: () => Effect.void,
+      attachDesktopViewer: () => Effect.die("unused"),
       clearProfile: () => Effect.void,
       profileReporter: Effect.succeed(() => Effect.void),
       openDownload: () => Effect.succeedNone,

@@ -12,6 +12,7 @@ import {
   type PreviewStreamMouseButton,
   type PreviewStreamPointer,
   type PreviewStreamViewport,
+  type PreviewStreamSurfaceTarget,
   previewStreamHostSetupMessage,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 import type {
@@ -147,8 +148,10 @@ function offerDownload(download: PreviewStreamDownload) {
 
 export function ServerBrowserSurface(props: {
   readonly environmentId: EnvironmentId;
-  readonly threadId: string;
-  readonly tabId: string;
+  readonly threadId?: string;
+  readonly tabId?: string;
+  readonly desktopTarget?: Extract<PreviewStreamSurfaceTarget, { surface: "desktop" }>;
+  readonly interactive?: boolean;
   readonly visible: boolean;
   readonly followSize?: boolean;
   readonly controlPosition?: "top" | "bottom";
@@ -165,6 +168,8 @@ export function ServerBrowserSurface(props: {
     environmentId,
     threadId,
     tabId,
+    desktopTarget,
+    interactive,
     visible,
     followSize = true,
     controlPosition = "top",
@@ -394,7 +399,13 @@ export function ServerBrowserSurface(props: {
       firstFrame();
     });
     const client = createPreviewStreamClient(
-      { access, threadId, tabId, maxWidth: cap.width, maxHeight: cap.height },
+      {
+        access,
+        ...(desktopTarget ?? { threadId: threadId!, tabId: tabId! }),
+        ...(interactive === undefined ? {} : { interactive }),
+        maxWidth: cap.width,
+        maxHeight: cap.height,
+      },
       {
         onFrame: (jpeg) => {
           unauthorizedRef.current = 0;
@@ -487,6 +498,8 @@ export function ServerBrowserSurface(props: {
   }, [
     access,
     accessDenied,
+    desktopTarget,
+    interactive,
     cap,
     clearInput,
     environmentId,
@@ -784,7 +797,7 @@ export function ServerBrowserSurface(props: {
         <span role="status" className="text-xs text-muted-foreground">
           {previewStreamControlLabel(control, resolve)}
         </span>
-        {control?.canOperate ? (
+        {!desktopTarget && control?.canOperate ? (
           <Button
             variant="outline"
             size="xs"

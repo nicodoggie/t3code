@@ -1,3 +1,4 @@
+import { openEnvironmentDesktop } from "../components/EnvironmentDesktop";
 import { AuthPreviewOperateScope, type EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { msg } from "gt-react";
@@ -162,6 +163,13 @@ export function installChatRouteCommands(router: AnyRouter): () => void {
           return;
         }
         startNewLocal(event);
+      },
+      "desktop.open": (event) => {
+        const environmentId =
+          readRouteEnvironmentId() ?? appAtomRegistry.get(primaryEnvironmentIdAtom);
+        if (!environmentId) return;
+        claim(event);
+        openEnvironmentDesktop(environmentId);
       },
       "preview.toggle": (event) => {
         claim(event);

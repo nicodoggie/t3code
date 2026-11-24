@@ -8,8 +8,9 @@ import type {
 
 export interface PreviewStreamConfiguration {
   readonly access: DeviceHubAccess;
-  readonly threadId: string;
-  readonly tabId: string;
+  readonly threadId?: string;
+  readonly tabId?: string;
+  readonly desktopTarget?: { readonly surface: "desktop"; readonly environmentId?: string };
   readonly interactive: boolean;
   readonly background: string;
   /** Translated in React Native: the WebView cannot load the catalogs. */

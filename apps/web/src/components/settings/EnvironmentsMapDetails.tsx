@@ -15,10 +15,12 @@ import { type ReactNode, useRef, useState } from "react";
 import { environmentCatalog } from "~/connection/catalog";
 import { cn } from "~/lib/utils";
 import type { EnvironmentPresentation } from "~/state/environments";
+import { useEnvironment } from "~/state/environments";
 import { peerLinkEnvironment } from "~/state/peerLinks";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { accessConfig } from "../auth/ConnectAgentSurface";
 import { Button } from "../ui/button";
+import { openEnvironmentDesktop } from "../EnvironmentDesktop";
 import { Input } from "../ui/input";
 import { formatAccessTimestamp } from "./ConnectionsSettings.logic";
 import { EnvironmentRow, EnvironmentTransportLabel } from "./EnvironmentRow";
@@ -772,6 +774,7 @@ function LinkDetails({
   const gt = useGT();
   const m = useMessages();
   const { link, health } = edge;
+  const owner = useEnvironment(edge.sourceEnvironmentId);
   const canUnlink = useAtomValue(
     peerLinkEnvironment.unlink.permissionAtom(edge.sourceEnvironmentId),
   );
@@ -806,6 +809,15 @@ function LinkDetails({
           </button>
         </h3>
         <div className="flex items-center gap-2">
+          {owner?.serverConfig?.environment.capabilities.desktopRelay ? (
+            <Button
+              size="xs"
+              variant="outline"
+              onClick={() => openEnvironmentDesktop(edge.sourceEnvironmentId, link.environmentId)}
+            >
+              <T>Open desktop</T>
+            </Button>
+          ) : null}
           {onLinkBack ? (
             <Button size="xs" variant="outline" onClick={onLinkBack}>
               {gt("Link back…", {

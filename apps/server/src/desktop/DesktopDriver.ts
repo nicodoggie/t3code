@@ -4,8 +4,10 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type { DesktopControlError } from "@t3tools/contracts";
 
 import * as ProcessRunner from "../processRunner.ts";
+import * as DesktopSession from "./DesktopSession.ts";
 
 const encodeArguments = Schema.encodeEffect(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
@@ -38,7 +40,8 @@ export class DesktopDriver extends Context.Service<
     readonly call: (
       tool: string,
       args: Readonly<Record<string, Schema.Json>>,
-    ) => Effect.Effect<Schema.Json, DesktopDriverError>;
+      agentId: string,
+    ) => Effect.Effect<Schema.Json, DesktopDriverError | DesktopControlError>;
     readonly screenshot: () => Effect.Effect<
       {
         readonly screenshot: {
@@ -57,6 +60,7 @@ const make = Effect.gen(function* () {
   const runner = yield* ProcessRunner.ProcessRunner;
   const env = yield* HostProcess.Environment;
   const fs = yield* FileSystem.FileSystem;
+  const session = yield* DesktopSession.DesktopSession;
   const run = Effect.fn("DesktopDriver.run")(function* (args: ReadonlyArray<string>) {
     const command = env.T3CODE_POC_DESKTOP_DRIVER;
     const socket = env.T3CODE_POC_DESKTOP_SOCKET;
@@ -80,7 +84,7 @@ const make = Effect.gen(function* () {
   const describe = Effect.fn("DesktopDriver.describe")(function* (tool?: string) {
     return yield* run(tool === undefined ? ["list-tools"] : ["describe", tool]);
   });
-  const call = Effect.fn("DesktopDriver.call")(function* (
+  const invoke = Effect.fn("DesktopDriver.invoke")(function* (
     tool: string,
     args: Readonly<Record<string, Schema.Json>>,
   ) {
@@ -92,6 +96,10 @@ const make = Effect.gen(function* () {
       Effect.mapError((cause) => new DesktopDriverError({ reason: "invalid_response", cause })),
     );
   });
+  const call = Effect.fn("DesktopDriver.call")(
+    (tool: string, args: Readonly<Record<string, Schema.Json>>, agentId: string) =>
+      session.agent(agentId, invoke(tool, args)),
+  );
   const screenshot = Effect.fn("DesktopDriver.screenshot")(function* () {
     return yield* Effect.scoped(
       Effect.gen(function* () {
@@ -100,7 +108,7 @@ const make = Effect.gen(function* () {
           .pipe(
             Effect.mapError((cause) => new DesktopDriverError({ reason: "driver_failed", cause })),
           );
-        yield* call("get_desktop_state", { screenshot_out_file: path });
+        yield* invoke("get_desktop_state", { screenshot_out_file: path });
         const png = yield* fs
           .readFile(path)
           .pipe(

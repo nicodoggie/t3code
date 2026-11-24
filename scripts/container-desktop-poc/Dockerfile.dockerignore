@@ -1,0 +1,16 @@
+**
+!apps/
+!apps/server/
+!apps/server/dist/
+!apps/server/dist/**
+!scripts/
+!scripts/container-desktop-poc/
+!scripts/container-desktop-poc/package.json
+!scripts/container-desktop-poc/scripted-agent.mjs
+!scripts/container-desktop-poc/poc-settings.json
+!scripts/container-desktop-poc/xorg.conf
+!scripts/container-desktop-poc/supervisord.conf
+!scripts/container-desktop-poc/start-service.sh
+!scripts/container-desktop-poc/private-input-client.py
+!scripts/container-desktop-poc/managed-ready.mjs
+!scripts/container-desktop-poc/managed-entrypoint.sh

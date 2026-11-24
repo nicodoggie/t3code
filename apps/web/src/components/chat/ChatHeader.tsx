@@ -1,3 +1,6 @@
+import { openEnvironmentDesktop } from "../EnvironmentDesktop";
+import { Button } from "../ui/button";
+import { useEnvironment } from "~/state/environments";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -85,6 +88,7 @@ export const ChatHeader = memo(function ChatHeader({
   onOpenProjectSettings,
   onFindInThread,
 }: ChatHeaderProps) {
+  const desktopOwner = useEnvironment(activeThreadEnvironmentId);
   const gt = useGT();
   const activeProjectName = activeProject?.isScratch ? gt("No project") : activeProject?.title;
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
@@ -259,6 +263,15 @@ export const ChatHeader = memo(function ChatHeader({
       )}
       onContextMenu={handleHeaderContextMenu}
     >
+      {desktopOwner?.serverConfig?.environment.capabilities.desktop ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => openEnvironmentDesktop(activeThreadEnvironmentId)}
+        >
+          <T>Open desktop</T>
+        </Button>
+      ) : null}
       <WorkspaceBreadcrumb
         ariaLabel={gt("Thread breadcrumb")}
         className="flex-1 overflow-clip [overflow-clip-margin:2px]"

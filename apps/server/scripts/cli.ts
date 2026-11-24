@@ -89,6 +89,12 @@ const buildCmd = Command.make(
         }),
       );
 
+      yield* fs.makeDirectory(path.join(serverDir, "dist/managed-desktop"), { recursive: true });
+      yield* fs.copyFile(
+        path.join(repoRoot, "scripts/container-desktop-poc/seccomp-chromium.json"),
+        path.join(serverDir, "dist/managed-desktop/seccomp-chromium.json"),
+      );
+
       const webDist = path.join(repoRoot, "apps/web/dist");
       const clientTarget = path.join(serverDir, "dist/client");
 

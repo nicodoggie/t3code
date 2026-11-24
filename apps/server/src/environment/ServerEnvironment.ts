@@ -1,3 +1,4 @@
+import { configuredUrl } from "../desktop/DesktopViewer.ts";
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
@@ -188,6 +189,8 @@ export const make = Effect.gen(function* () {
   const serverConfig = yield* ServerConfig.ServerConfig;
   const secrets = yield* ServerSecretStore.ServerSecretStore;
   const identity = yield* ServerEnvironmentIdentity;
+  const desktop =
+    configuredUrl((yield* HostProcess.Environment).T3CODE_DESKTOP_VIEWER_URL) !== undefined;
   const hostPlatform = yield* HostProcess.Platform;
   const hostArchitecture = yield* HostProcess.Architecture;
   const hostLibc = hostPlatform === "linux" ? yield* HostProcess.LinuxLibc : undefined;
@@ -220,6 +223,8 @@ export const make = Effect.gen(function* () {
     orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
     ...(databaseMigration === undefined ? {} : { databaseMigration }),
     capabilities: {
+      desktop,
+      desktopRelay: true,
       repositoryIdentity: true,
       connectionProbe: true,
       attachmentUploads: true,

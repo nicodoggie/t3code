@@ -1,4 +1,18 @@
 import {
+  ManagedDesktopAvailability,
+  ManagedDesktopSnapshot,
+  ManagedDesktopRecord,
+  ManagedDesktopInput,
+  ManagedDesktopDeleteConfirmation,
+  ManagedDesktopError,
+} from "./managedDesktopEnvironment.ts";
+import {
+  DesktopTargetInput,
+  DesktopViewState,
+  DesktopViewerError,
+  DesktopControlError,
+} from "./desktop.ts";
+import {
   OrchestrationV2SearchThreadError,
   OrchestrationV2SearchThreadInput,
   OrchestrationV2SearchThreadResult,
@@ -484,6 +498,20 @@ import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 
 export const WS_METHODS = {
+  managedDesktopAvailability: "managedDesktop.availability",
+  managedDesktopList: "managedDesktop.list",
+  managedDesktopCreate: "managedDesktop.create",
+  managedDesktopStart: "managedDesktop.start",
+  managedDesktopStop: "managedDesktop.stop",
+  managedDesktopUpdate: "managedDesktop.update",
+  managedDesktopRequestDelete: "managedDesktop.requestDelete",
+  managedDesktopCancelDelete: "managedDesktop.cancelDelete",
+  managedDesktopConfirmDelete: "managedDesktop.confirmDelete",
+  desktopStatus: "desktop.status",
+  desktopOpen: "desktop.open",
+  desktopTakeControl: "desktop.takeControl",
+  desktopReleaseControl: "desktop.releaseControl",
+  subscribeDesktop: "desktop.subscribe",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
@@ -2458,7 +2486,75 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
   { error: EnvironmentAuthorizationError },
 ) {}
 
+const managedDesktopRpcs = [
+  Rpc.make(WS_METHODS.managedDesktopAvailability, {
+    payload: Schema.Struct({}),
+    success: ManagedDesktopAvailability,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopList, {
+    payload: Schema.Struct({}),
+    success: Schema.Array(ManagedDesktopSnapshot),
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopCreate, {
+    payload: Schema.Struct({}),
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopStart, {
+    payload: ManagedDesktopInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopStop, {
+    payload: ManagedDesktopInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopUpdate, {
+    payload: ManagedDesktopInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopRequestDelete, {
+    payload: ManagedDesktopInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopCancelDelete, {
+    payload: ManagedDesktopInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopConfirmDelete, {
+    payload: ManagedDesktopDeleteConfirmation,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+];
+const desktopRpcs = [
+  WS_METHODS.desktopStatus,
+  WS_METHODS.desktopOpen,
+  WS_METHODS.desktopTakeControl,
+  WS_METHODS.desktopReleaseControl,
+].map((method) =>
+  Rpc.make(method, {
+    payload: DesktopTargetInput,
+    success: DesktopViewState,
+    error: Schema.Union([DesktopViewerError, DesktopControlError, EnvironmentAuthorizationError]),
+  }),
+);
+const desktopSubscription = Rpc.make(WS_METHODS.subscribeDesktop, {
+  payload: DesktopTargetInput,
+  success: DesktopViewState,
+  stream: true,
+  error: Schema.Union([DesktopViewerError, DesktopControlError, EnvironmentAuthorizationError]),
+});
 export const WsRpcGroup = RpcGroup.make(
+  ...managedDesktopRpcs,
+  ...desktopRpcs,
+  desktopSubscription,
   WsIssuesListRpc,
   WsIssuesDetailRpc,
   WsIssuesCommentsRpc,

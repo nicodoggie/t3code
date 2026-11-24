@@ -34,6 +34,8 @@
         "fixtures/*/*.js",
         // The container's provider settings launch this ACP fixture by path.
         "container-desktop-poc/scripted-agent.mjs",
+        // The owning server executes this readiness helper inside the container.
+        "container-desktop-poc/managed-ready.mjs",
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "mobile-behavior/run.ts",

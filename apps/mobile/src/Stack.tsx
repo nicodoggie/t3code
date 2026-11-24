@@ -1,3 +1,4 @@
+import { EnvironmentDesktopRouteScreen } from "./features/browser/EnvironmentDesktopRouteScreen";
 import { isDraftThreadRoute } from "./features/threads/thread-route-state";
 import { ComponentCatalogScreen } from "./features/development/ComponentCatalogScreen";
 import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
@@ -743,6 +744,11 @@ const RootStackConfig = createWorkspaceStackNavigator({
       screen: BrowserPreviewRouteScreen,
       linking: `${THREAD_LINKING_PREFIX}/browser`,
       options: immersiveRoute({ fullWidth: true }),
+    }),
+    EnvironmentDesktop: createNativeStackScreen({
+      screen: EnvironmentDesktopRouteScreen,
+      linking: "environments/:environmentId/desktop",
+      options: pageRoute(),
     }),
     ThreadLocalPreview: createNativeStackScreen({
       screen: LocalPreviewRouteScreen,

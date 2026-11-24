@@ -1,11 +1,12 @@
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 
 import * as DesktopDriver from "../../../desktop/DesktopDriver.ts";
 import * as DesktopPrivateInput from "../../../desktop/DesktopPrivateInput.ts";
+import * as DesktopSession from "../../../desktop/DesktopSession.ts";
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
 import { liveThreadsLayer } from "../../McpToolAccess.testkit.ts";
@@ -26,12 +27,15 @@ const clientScope = (
 it.effect("checks T3 caller permissions before contacting the credential broker", () =>
   Effect.gen(function* () {
     let brokerCalls = 0;
+    const callerIds: string[] = [];
     const dependencies = Layer.mergeAll(
       liveThreadsLayer,
+      Layer.mock(DesktopSession.DesktopSession)({}),
       Layer.mock(DesktopDriver.DesktopDriver)({}),
       Layer.succeed(DesktopPrivateInput.DesktopPrivateInput, {
-        fill: (ref) => {
+        fill: (ref, callerId) => {
           brokerCalls++;
+          callerIds.push(callerId);
           return ref === "grant:approved"
             ? Effect.succeed({ status: "filled" as const })
             : Effect.fail(
@@ -92,5 +96,29 @@ it.effect("checks T3 caller permissions before contacting the credential broker"
     const ceiling = McpInvocationContext.withRuntimeModeCeiling(full, "auto");
     expect(yield* call(ceiling)).toEqual({ status: "filled" });
     expect(brokerCalls).toBe(3);
+
+    const peerA: McpInvocationContext.McpInvocationScope = {
+      ...full,
+      client: {
+        ...full.client!,
+        linked: true,
+        senderThread: {
+          environmentId: EnvironmentId.make("source"),
+          threadId: ThreadId.make("job-a"),
+          title: "A",
+        },
+      },
+    };
+    const peerB: McpInvocationContext.McpInvocationScope = {
+      ...peerA,
+      client: {
+        ...peerA.client!,
+        senderThread: { ...peerA.client!.senderThread!, threadId: ThreadId.make("job-b") },
+      },
+    };
+    expect(yield* call(peerA)).toEqual({ status: "filled" });
+    expect(yield* call(peerB)).toEqual({ status: "filled" });
+    expect(callerIds.at(-1)).not.toBe(callerIds.at(-2));
+    expect(brokerCalls).toBe(5);
   }),
 );

@@ -64,6 +64,7 @@ type NativeStreamBridge = {
   /** True while frames show, so commands reach the page. */
   readonly onStreamingChange?: (streaming: boolean) => void;
   readonly compact?: boolean;
+  readonly externalControl?: boolean;
   readonly pdfUri?: string | null;
 };
 
@@ -181,6 +182,7 @@ function AuthorizedPreviewStream({
   const unauthorized = useRef(0);
   const configuration = JSON.stringify({
     access: props.access,
+    desktopTarget: props.desktopTarget,
     threadId: props.threadId,
     tabId: props.tabId,
     interactive: props.interactive,
@@ -228,6 +230,7 @@ function PreviewStreamDocumentView({
   configuration,
   background,
   compact,
+  externalControl,
   pdfUri,
   onUnauthorized,
   onGone,
@@ -344,12 +347,12 @@ function PreviewStreamDocumentView({
   return (
     <View className="flex-1" style={{ backgroundColor: background }}>
       {/* With control, the bar's menu offers releasing it, so the row would only take space. */}
-      {!compact && control?.controller !== "you" ? (
+      {!compact && (externalControl || control?.controller !== "you") ? (
         <View className="flex-row items-center justify-between gap-2 border-b border-secondary-border px-3 py-2">
           <AppText className="text-xs text-foreground-muted">
             {previewStreamControlLabel(control, messages)}
           </AppText>
-          {control?.canOperate ? (
+          {!externalControl && control?.canOperate ? (
             <Button
               label={gt("Take control")}
               tone="secondary"
