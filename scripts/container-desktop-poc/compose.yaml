@@ -1,0 +1,18 @@
+services:
+  desktop:
+    build:
+      context: .
+    image: localhost/t3code/desktop-poc:local
+    container_name: t3-desktop-poc
+    hostname: t3-desktop-poc
+    init: true
+    shm_size: 512mb
+    ports:
+      - "127.0.0.1:6081:6901"
+      - "127.0.0.1:3774:3773"
+    volumes:
+      - desktop-home:/home/cua
+      - ../../apps/server/dist:/opt/t3/dist:ro
+    restart: unless-stopped
+volumes:
+  desktop-home:

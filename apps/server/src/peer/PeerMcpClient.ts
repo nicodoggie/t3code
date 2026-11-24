@@ -58,15 +58,25 @@ const ToolCallResponse = Schema.Struct({
   result: Schema.optional(
     Schema.Struct({
       content: Schema.Array(
-        Schema.Struct({ type: Schema.String, text: Schema.optional(Schema.String) }),
+        Schema.Struct({
+          type: Schema.String,
+          text: Schema.optional(Schema.String),
+          data: Schema.optional(Schema.String),
+          mimeType: Schema.optional(Schema.String),
+        }),
       ),
-      structuredContent: Schema.optional(Schema.Unknown),
+      structuredContent: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
       isError: Schema.optional(Schema.Boolean),
     }),
   ),
   error: Schema.optional(Schema.Struct({ code: Schema.Number, message: Schema.String })),
 });
 const decodeToolCallResponse = Schema.decodeUnknownEffect(Schema.fromJsonString(ToolCallResponse));
+const screenshotMetadata = Schema.decodeUnknownOption(
+  Schema.Struct({
+    screenshot: Schema.Struct({ mimeType: Schema.String, width: Schema.Int, height: Schema.Int }),
+  }),
+);
 const decodeFailure = Schema.decodeUnknownOption(
   Schema.fromJsonString(
     Schema.Struct({ code: OrchestratorMcpFailure.fields.code, message: Schema.String }),
@@ -294,8 +304,25 @@ const make = Effect.gen(function* () {
               }),
         );
       }
+      const metadata = screenshotMetadata(body.result.structuredContent);
+      const image = Option.isSome(metadata)
+        ? body.result.content.find(
+            (part) =>
+              part.type === "image" &&
+              part.mimeType === metadata.value.screenshot.mimeType &&
+              part.data !== undefined,
+          )
+        : undefined;
+      const decodeImageResult = Schema.decodeUnknownEffect(input.success);
       const success = Schema.fromJsonString(input.success);
-      return yield* Schema.decodeEffect(success)(text).pipe(
+      const decoded =
+        Option.isSome(metadata) && image !== undefined
+          ? decodeImageResult({
+              ...body.result.structuredContent,
+              screenshot: { ...metadata.value.screenshot, data: image.data },
+            })
+          : Schema.decodeEffect(success)(text);
+      return yield* decoded.pipe(
         Effect.map(Result.succeed),
         Effect.mapError(
           () =>

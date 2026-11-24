@@ -29,6 +29,14 @@ import * as PeerMcpClient from "./PeerMcpClient.ts";
 import { descriptorOf, layerLinkingEnvironment, linkTo, servePeer } from "./PeerLinks.testkit.ts";
 
 const Result = Schema.Struct({ modes: Schema.String });
+const ScreenshotResult = Schema.Struct({
+  screenshot: Schema.Struct({
+    mimeType: Schema.Literal("image/png"),
+    data: Schema.String,
+    width: Schema.Int,
+    height: Schema.Int,
+  }),
+});
 const toolkit = Toolkit.make(
   Tool.make("probe", {
     description: "Returns this request's mode limits.",
@@ -49,7 +57,10 @@ const toolkit = Toolkit.make(
 );
 
 /** One `probe` call to a linked peer at a remote address, answered by `http`. */
-const probeThrough = Effect.fn(function* (http: HttpClient.HttpClient) {
+const probeThrough = Effect.fn(function* (
+  http: HttpClient.HttpClient,
+  success: typeof Result | typeof ScreenshotResult = Result,
+) {
   const box = descriptorOf("environment-box", "Box");
   const context = yield* Layer.build(
     PeerMcpClient.layer.pipe(
@@ -84,7 +95,7 @@ const probeThrough = Effect.fn(function* (http: HttpClient.HttpClient) {
     tool: "probe",
     arguments: {},
     limits: { runtimeMode: "approval-required", interactionMode: "plan" },
-    success: Result,
+    success,
   });
 });
 
@@ -96,6 +107,37 @@ const refusal = new OrchestratorMcpFailure({
   code: "thread_not_found",
   message: "Thread thread-gone was not found.",
 });
+
+it.effect("preserves screenshot bytes carried as MCP image content across a peer link", () =>
+  Effect.gen(function* () {
+    const screenshot = { mimeType: "image/png", width: 2, height: 1 };
+    let requestIndex = 0;
+    const http = HttpClient.make((request) =>
+      Effect.sync(() => {
+        const index = requestIndex++;
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(
+            index === 2
+              ? JSON.stringify({
+                  result: {
+                    structuredContent: { screenshot },
+                    content: [
+                      { type: "text", text: JSON.stringify({ screenshot }) },
+                      { type: "image", mimeType: "image/png", data: "AQID" },
+                    ],
+                  },
+                })
+              : "",
+            { status: index === 1 ? 202 : 200, headers: { "mcp-session-id": "fixture" } },
+          ),
+        );
+      }),
+    );
+    const call = yield* probeThrough(http, ScreenshotResult);
+    expect(yield* call).toEqual({ screenshot: { ...screenshot, data: "AQID" } });
+  }),
+);
 
 const senderToolkit = Toolkit.make(
   Tool.make("sender", {

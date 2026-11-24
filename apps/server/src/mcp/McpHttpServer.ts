@@ -92,6 +92,16 @@ import {
 import * as WorktreeHandlers from "./toolkits/worktree/handlers.ts";
 import { WorktreeToolkit } from "./toolkits/worktree/tools.ts";
 import * as WorktreeMcpService from "./WorktreeMcpService.ts";
+import * as DesktopDriver from "../desktop/DesktopDriver.ts";
+import * as DesktopPrivateInput from "../desktop/DesktopPrivateInput.ts";
+import * as ProcessRunner from "../processRunner.ts";
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as DesktopHandlers from "./toolkits/desktop/handlers.ts";
+import {
+  DesktopStandardToolkit,
+  DesktopScreenshotTool,
+  DesktopScreenshotToolkit,
+} from "./toolkits/desktop/tools.ts";
 import * as PullRequestsHandlers from "./toolkits/pullRequests/handlers.ts";
 import * as ToolSearchHandlers from "./toolkits/toolSearch/handlers.ts";
 import { ToolSearchToolkit } from "./toolkits/toolSearch/tools.ts";
@@ -1020,6 +1030,28 @@ const registerHtmlPreview = Effect.fn("McpHttpServer.registerHtmlPreview")(funct
   );
 });
 
+const registerDesktopScreenshot = Effect.fn("McpHttpServer.registerDesktopScreenshot")(
+  function* () {
+    const desktop = yield* DesktopDriver.DesktopDriver;
+    const threads = yield* ThreadManagementService.ThreadManagementService;
+    const built = yield* decodeAsAdvertised(DesktopScreenshotToolkit);
+    yield* registerImageTool(
+      DesktopScreenshotTool,
+      (payload) =>
+        built
+          .handle("desktop_screenshot", payload)
+          .pipe(Stream.unwrap, Stream.run(Sink.last()), Effect.flatMap(Effect.fromOption)),
+      (effect) =>
+        effect.pipe(
+          Effect.provideService(DesktopDriver.DesktopDriver, desktop),
+          Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
+        ),
+      "desktop screenshot",
+      (error) => (isOrchestratorMcpFailure(error) ? error.message : "Desktop capture failed."),
+    );
+  },
+);
+
 /**
  * Tools that hand work to another thread's agent: they create it, message it,
  * steer it, or move context into it. Their events name the receiving agent too.
@@ -1423,6 +1455,22 @@ const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
 
+const layerDesktopToolkitRegistration = Layer.unwrap(
+  Effect.map(HostProcess.Environment, (env) =>
+    env.T3CODE_POC_DESKTOP_ENABLED === "1" ||
+    (env.T3CODE_POC_DESKTOP_DRIVER && env.T3CODE_POC_DESKTOP_SOCKET)
+      ? Layer.mergeAll(
+          toolkitRegistration(DesktopStandardToolkit, DesktopHandlers.layerStandard),
+          imageToolRegistration(registerDesktopScreenshot(), DesktopHandlers.layerScreenshot),
+        ).pipe(
+          Layer.provide(DesktopDriver.layer),
+          Layer.provide(DesktopPrivateInput.layer),
+          Layer.provide(ProcessRunner.layer),
+        )
+      : Layer.empty,
+  ),
+);
+
 const layerPreviewControlsRegistration = toolkitRegistration(
   PreviewControlsToolkit,
   PreviewControlsHandlers.layer,
@@ -1519,6 +1567,7 @@ export const layerTools = Layer.mergeAll(
   layerThemeToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
+  layerDesktopToolkitRegistration,
   layerPullRequestsToolkit,
   layerIssuesToolkit,
   layerDeviceToolkit,

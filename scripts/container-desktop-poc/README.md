@@ -1,0 +1,64 @@
+# Container desktop PoC
+
+An opt-in Linux desktop environment with its own T3 server, XFCE/Xorg, CuaDriver, and a noVNC operator viewer. The server advertises desktop MCP tools only when explicitly enabled or configured. This is a local proof of concept, not a production-ready desktop or credential service.
+
+## Start
+
+Prerequisites: this checkout's installed development dependencies, Docker Compose, and the locally available base image `localhost/openmausbot/cua-local-vm:driver-0.37.0-v9`. The image is a local prerequisite, not a published artifact supplied by this repository.
+
+From the repository root:
+
+```sh
+(cd apps/server && node scripts/cli.ts build)
+docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml build
+docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml up -d
+```
+
+The desktop viewer is `http://localhost:6081/vnc.html?autoconnect=true&resize=scale`; the container's T3 server is at `http://localhost:3774`. Both published ports bind to host loopback. Pair/link the environment through the normal T3 workflow. Do not expose the unauthenticated VNC viewer directly to a network.
+
+The named `desktop-home` volume preserves the container user's files, T3 identity, settings, and history across recreation. It does not preserve running processes or unsaved application state. No host home directory or Docker socket is mounted.
+
+Stop without deleting retained state:
+
+```sh
+docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml down
+```
+
+Do not add `-v` unless deleting the retained environment is intended.
+
+## Desktop and private-input tools
+
+- `desktop_describe` discovers CuaDriver's actual tool schemas.
+- `desktop_call` invokes those tools in this or a linked environment.
+- `desktop_screenshot` returns a PNG, including across a peer link.
+- `desktop_private_fill` accepts only an opaque `grantRef`. T3 checks caller permissions before contacting the configured broker; the broker separately checks the destination grant. No credential value is accepted or returned by this tool.
+
+The private-input client and socket are configured in `start-service.sh`. A broker is not started automatically. Without a broker or valid grant, private fill fails closed. The experimental control endpoint and broker must remain private to the environment.
+
+`scripted-agent.mjs` is a deterministic ACP fixture, not an AI model. Its provider executes explicitly supplied desktop steps to exercise scheduled runs without model credentials.
+
+## Dummy-only private-input fixture
+
+`private-input-broker.py` retains the browser-backed fixture used to prove private delivery and destination grants. It cannot read a real vault or issue a Google grant. Its only source is a backend-generated random dummy value, and its issuer only accepts loopback fixture origins.
+
+To run it in the already started container:
+
+1. Close only the container's existing test Firefox, then launch Firefox with `--marionette --new-window about:blank`. Keep the automation listener container-loopback-only; do not publish port 2828.
+2. Install the optional test dependency and copy the fixture:
+
+   ```sh
+   docker exec t3-desktop-poc /opt/venv/bin/python3 -m pip install --no-cache-dir marionette_driver==3.7.1
+   docker cp scripts/container-desktop-poc/private-input-broker.py t3-desktop-poc:/opt/t3/private-input-broker.py
+   docker exec -u cua t3-desktop-poc /opt/venv/bin/python3 -u /opt/t3/private-input-broker.py
+   ```
+
+3. The fixture runs its browser checks and prints an operator-issued one-use grant reference. A permitted agent can pass that reference to `desktop_private_fill`; it never receives the generated value. The grant expires, and the fixture shuts down after five minutes. It does not submit a login form.
+4. After testing, stop the fixture if still running and close the test Firefox. Reopen Firefox without `--marionette` and verify the temporary ports 2828/8765 and broker socket are gone.
+
+The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. The container's Firefox reports reduced OS security protection. Browser hardening, real vault integration, a trusted grant-issuance UI, remote viewer authentication, and human/agent control ownership are not implemented by this PoC.
+
+## Verification scope
+
+Focused tests cover driver transport, private-fill receipt normalization, caller gating before broker I/O, and screenshot forwarding. Native exercises also verified a scheduled GUI save, persisted state after container recreation, and private fill through actual OAuth/peer-link calls. Restricted calls did not reach the broker; an authorized caller still needed a valid destination grant.
+
+Model-eval cases cover grant-only use and no bypass after denial. Their dry run passed, but live inference was blocked by missing CLIProxyAPI provider configuration. Do not report that as a model-eval pass.

@@ -1,0 +1,15 @@
+{
+  "linkedEnvironmentsEnabled": true,
+  "providerInstances": {
+    "codex": { "driver": "codex", "enabled": false },
+    "desktopProof": {
+      "driver": "acpRegistry",
+      "displayName": "Desktop proof (scripted, no model)",
+      "config": {
+        "source": "local",
+        "commandPath": "/usr/local/bin/node",
+        "commandArgs": ["/opt/t3/scripted-agent.mjs"]
+      }
+    }
+  }
+}
