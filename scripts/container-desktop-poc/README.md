@@ -26,6 +26,22 @@ docker compose -p t3-desktop-poc -f scripts/container-desktop-poc/compose.yaml d
 
 Do not add `-v` unless deleting the retained environment is intended.
 
+## Authenticated viewer routing
+
+The viewer's address **inside the owning container environment** is `http://localhost:6901/vnc.html?autoconnect=true&resize=scale`, not the host-published port 6081. A remote client's localhost is not the container's localhost.
+
+T3 already has the required authenticated transport: `/api/preview/tunnel`, used by desktop Preview to tunnel environment-local TCP connections. Native verification against the container's actual T3 server carried both noVNC's HTTP page and its inner WebSocket upgrade/RFB greeting through that tunnel. Unauthenticated clients received 401; a client holding only `orchestration:read` received 403. Opening this raw TCP tunnel requires `terminal:operate`. No second proxy or new authentication scheme is needed.
+
+Reproduce this transport check against the running PoC:
+
+```sh
+uv run --with websockets python scripts/container-desktop-poc/verify-viewer-route.py
+```
+
+The check issues short-lived test sessions inside this isolated environment, keeps their tokens in memory, then revokes them and reads back the session list. It proves the transport, not a complete remote-client UI or VNC keyboard-input flow.
+
+The web/mobile path uses T3's existing server-browser Preview stream instead. An actual `preview.open` and stream attachment inside this container reached the native browser launch and failed with close code 4503, `need: sandbox`. A nonroot `unshare --user --map-root-user true` probe also failed with `Operation not permitted`. The container currently uses Docker's default security profile. No `--no-sandbox`, privileged mode, or security-profile relaxation was applied. The precise policy change needed to enable the browser sandbox remains unqualified; full web/mobile desktop viewing is blocked until that is resolved.
+
 ## Desktop and private-input tools
 
 - `desktop_describe` discovers CuaDriver's actual tool schemas.
@@ -55,7 +71,7 @@ To run it in the already started container:
 3. The fixture runs its browser checks and prints an operator-issued one-use grant reference. A permitted agent can pass that reference to `desktop_private_fill`; it never receives the generated value. The grant expires, and the fixture shuts down after five minutes. It does not submit a login form.
 4. After testing, stop the fixture if still running and close the test Firefox. Reopen Firefox without `--marionette` and verify the temporary ports 2828/8765 and broker socket are gone.
 
-The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. The container's Firefox reports reduced OS security protection. Browser hardening, real vault integration, a trusted grant-issuance UI, remote viewer authentication, and human/agent control ownership are not implemented by this PoC.
+The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. The container's Firefox reports reduced OS security protection. Browser hardening, real vault integration, a trusted grant-issuance UI, first-class remote desktop UI wiring, and human/agent control ownership are not implemented by this PoC. The authenticated viewer transport is verified separately above.
 
 ## Verification scope
 
