@@ -239,26 +239,36 @@ const make = Effect.gen(function* () {
       yield* validate(recovered);
       return yield* save(recovered);
     }
-    const id = yield* docker([
-      "create",
-      "--pull",
-      "never",
-      "--name",
-      `t3-desktop-${r.resourceId}`,
-      ...labels(r),
-      "--init",
-      "--security-opt",
-      `seccomp=${profile}`,
-      "--shm-size",
-      "512m",
-      "--publish",
-      "127.0.0.1::3773",
-      "--mount",
-      `type=volume,source=${r.volumeName},target=/home/cua`,
-      "--env",
-      `T3CODE_MANAGED_ENVIRONMENT_ID=${r.childEnvironmentId}`,
-      r.imageDigest,
-    ]);
+    const id = yield* Effect.scoped(
+      Effect.gen(function* () {
+        // Docker cannot read Electron's virtual ASAR paths.
+        const policy = yield* fs.makeTempFileScoped({
+          prefix: "t3-managed-seccomp-",
+          suffix: ".json",
+        });
+        yield* fs.writeFile(policy, yield* fs.readFile(profile));
+        return yield* docker([
+          "create",
+          "--pull",
+          "never",
+          "--name",
+          `t3-desktop-${r.resourceId}`,
+          ...labels(r),
+          "--init",
+          "--security-opt",
+          `seccomp=${policy}`,
+          "--shm-size",
+          "512m",
+          "--publish",
+          "127.0.0.1::3773",
+          "--mount",
+          `type=volume,source=${r.volumeName},target=/home/cua`,
+          "--env",
+          `T3CODE_MANAGED_ENVIRONMENT_ID=${r.childEnvironmentId}`,
+          r.imageDigest,
+        ]);
+      }),
+    );
     if (!/^[a-f0-9]{64}$/.test(id)) return yield* error("identity");
     return yield* save({ ...r, containerId: id });
   });

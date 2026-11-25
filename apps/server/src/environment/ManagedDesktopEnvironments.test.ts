@@ -25,6 +25,7 @@ const fixture = Effect.fn(function* (
   const fs = yield* FileSystem.FileSystem;
   const dir = yield* fs.makeTempDirectoryScoped({ prefix: "managed-desktop-test-" });
   const calls: ReadonlyArray<string>[] = [];
+  const profiles: { readonly path: string; readonly contents: string }[] = [];
   const unlinked: EnvironmentId[] = [];
   const never = () => Effect.die("Unexpected peer operation");
   const peer: PeerLinks.PeerLinks["Service"] = {
@@ -79,6 +80,26 @@ const fixture = Effect.fn(function* (
               : "[]";
           }
           if (input.args[1] === "ls") stdout = "";
+          if (
+            scenario === "provision" &&
+            input.args[0] === "volume" &&
+            input.args[1] === "inspect"
+          ) {
+            const creation = calls.find((args) => args[0] === "volume" && args[1] === "create");
+            if (creation) {
+              stdout = JSON.stringify([
+                {
+                  Name: creation.at(-1),
+                  Labels: {
+                    "codes.t3.owner": owner,
+                    "codes.t3.managed-desktop": creation
+                      .find((arg) => arg.startsWith("codes.t3.managed-desktop="))
+                      ?.slice("codes.t3.managed-desktop=".length),
+                  },
+                },
+              ]);
+            }
+          }
           const missing =
             (["missing", "updating"].includes(scenario) && input.args[0] === "container") ||
             (scenario === "removed" && ["container", "volume"].includes(input.args[0]!));
@@ -93,13 +114,25 @@ const fixture = Effect.fn(function* (
             stderrTruncated: false,
             stdoutInvalidUtf8: false,
             stderrInvalidUtf8: false,
-          });
+          }).pipe(
+            Effect.tap(() =>
+              input.args[0] === "create"
+                ? Effect.gen(function* () {
+                    const path = input.args.find((arg) => arg.startsWith("seccomp="))!.slice(8);
+                    profiles.push({
+                      path,
+                      contents: yield* fs.readFileString(path).pipe(Effect.orDie),
+                    });
+                  })
+                : Effect.void,
+            ),
+          );
         },
       }),
     ),
     Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
   );
-  return { layer, calls, dir, unlinked };
+  return { layer, calls, dir, unlinked, profiles };
 });
 
 it.effect("disabled feature performs no Docker calls", () =>
@@ -174,23 +207,32 @@ it.effect("persists pending deletion, rejects stale confirmation and mismatched 
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("failed provisioning retains a discoverable resource record", () =>
-  Effect.gen(function* () {
-    const f = yield* fixture(true, "volume");
-    yield* Effect.gen(function* () {
-      const service = yield* Managed.ManagedDesktopEnvironments;
-      expect((yield* service.create().pipe(Effect.flip)).reason).toBe("docker");
-      const rows = yield* service.list();
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        state: "creating",
-        containerId: null,
-        ownerEnvironmentId: owner,
-      });
-      expect(rows[0]?.volumeName).toBe(`t3-desktop-${rows[0]?.resourceId}`);
-      expect(f.calls.find((args) => args[0] === "volume")).toContain(`codes.t3.owner=${owner}`);
-    }).pipe(Effect.provide(f.layer));
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect.each(["volume", "--pull"])(
+  "failed provisioning at %s retains a discoverable resource record",
+  (failure) =>
+    Effect.gen(function* () {
+      const f = yield* fixture(true, failure, false, "provision");
+      yield* Effect.gen(function* () {
+        const service = yield* Managed.ManagedDesktopEnvironments;
+        expect((yield* service.create().pipe(Effect.flip)).reason).toBe("docker");
+        const rows = yield* service.list();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+          state: "creating",
+          containerId: null,
+          ownerEnvironmentId: owner,
+        });
+        expect(rows[0]?.volumeName).toBe(`t3-desktop-${rows[0]?.resourceId}`);
+        expect(f.calls.find((args) => args[0] === "volume")).toContain(`codes.t3.owner=${owner}`);
+        if (failure === "--pull") {
+          const fs = yield* FileSystem.FileSystem;
+          expect(f.profiles).toHaveLength(1);
+          expect(f.profiles[0]!.path).not.toBe(import.meta.filename);
+          expect(f.profiles[0]!.contents).toBe(yield* fs.readFileString(import.meta.filename));
+          expect(yield* fs.exists(f.profiles[0]!.path)).toBe(false);
+        }
+      }).pipe(Effect.provide(f.layer));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect("stop preserves home, child identity and container while invalidating deletion", () =>
