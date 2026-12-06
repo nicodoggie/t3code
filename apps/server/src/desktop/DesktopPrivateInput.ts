@@ -32,7 +32,7 @@ const decodeResponse = Schema.decodeUnknownOption(
         structuredContent: Schema.Union([
           Schema.Struct({
             status: Schema.Literal("filled"),
-            reason: Schema.Literal("value_readback"),
+            reason: Schema.Literals(["value_readback", "write_confirmed"]),
           }),
           Schema.Struct({
             status: Schema.Literal("refused"),

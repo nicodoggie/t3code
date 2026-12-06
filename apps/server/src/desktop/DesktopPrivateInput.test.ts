@@ -78,6 +78,14 @@ it.effect(
   },
 );
 
+it.effect("normalizes the write confirmation from a protected native field", () => {
+  const { layer } = fixture({ stdout: receipt("filled", "write_confirmed") });
+  return Effect.gen(function* () {
+    const input = yield* DesktopPrivateInput.DesktopPrivateInput;
+    expect(yield* input.fill("grant", "job")).toEqual({ status: "filled" });
+  }).pipe(Effect.provide(layer));
+});
+
 it.effect("fails closed without explicit environment-local configuration", () => {
   const { layer, invocations } = fixture({ configured: false });
   return Effect.gen(function* () {

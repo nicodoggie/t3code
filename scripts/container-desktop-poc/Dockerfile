@@ -9,8 +9,10 @@ COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
     && apt-get update \
-    && apt-get install -y --no-install-recommends libatomic1 xserver-xorg-core xserver-xorg-video-dummy x11vnc mousepad galculator \
+    && apt-get install -y --no-install-recommends libatomic1 xserver-xorg-core xserver-xorg-video-dummy x11vnc mousepad galculator python3-gi python3-venv gir1.2-atspi-2.0 \
     && rm -rf /var/lib/apt/lists/*
+RUN /usr/bin/python3 -m venv --system-site-packages /opt/t3/private-input-venv \
+    && /opt/t3/private-input-venv/bin/pip install --no-cache-dir marionette_driver==3.7.1
 
 COPY scripts/container-desktop-poc/package.json /opt/t3/package.json
 RUN cd /opt/t3 && npm install --omit=dev --no-audit --no-fund
@@ -23,6 +25,7 @@ COPY scripts/container-desktop-poc/xorg.conf /etc/X11/t3-poc.conf
 COPY scripts/container-desktop-poc/supervisord.conf /etc/supervisor/supervisord.conf
 COPY scripts/container-desktop-poc/start-service.sh /usr/local/bin/t3-poc-service
 COPY scripts/container-desktop-poc/private-input-client.py /usr/local/bin/t3-private-input-client
+COPY scripts/container-desktop-poc/private_input_receiver.py scripts/container-desktop-poc/private_input_issue.py /opt/t3/
 RUN chmod 0755 /usr/local/bin/t3-poc-service /usr/local/bin/t3-private-input-client     && mkdir -p /run/user/1000 /home/cua/workspace     && chown -R cua:cua /run/user/1000 /home/cua
 
 ENV HOME=/home/cua USER=cua DISPLAY=:1     XDG_RUNTIME_DIR=/run/user/1000     DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus     XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11     CUA_DRIVER_RS_TELEMETRY_ENABLED=0 NO_COLOR=1     T3CODE_POC_DESKTOP_DRIVER=/usr/local/libexec/openmausbot/cua-driver     T3CODE_POC_DESKTOP_SOCKET=/run/user/1000/t3-desktop.sock

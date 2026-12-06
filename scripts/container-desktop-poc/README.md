@@ -75,15 +75,43 @@ The extra namespace syscalls intentionally relax that part of Docker's filter so
 - `desktop_screenshot` returns a PNG, including across a peer link.
 - `desktop_private_fill` accepts only an opaque `grantRef`. T3 checks caller permissions before contacting the configured broker; the broker separately checks the destination grant. No credential value is accepted or returned by this tool.
 
-The private-input client and socket are configured in `start-service.sh`. A broker is not started automatically. Without a broker or valid grant, private fill fails closed. The experimental control endpoint and broker must remain private to the environment.
+The current Linux image starts a local broker as the desktop user. It listens on `/run/user/1000/t3-private-input/broker.sock`, has no vault configuration, and accepts grant issuance only from the Docker owner. The T3 client can redeem, but cannot issue, grants. The experimental control endpoint and broker must remain private to the environment.
+
+### Issue a private grant from the Docker host
+
+Use a disposable Desktop Container and a dedicated test login. The grant keeps the value out of the MCP request, response, and clipboard; it does not isolate the receiving app, browser automation endpoint, or authenticated session from processes in the same desktop. Do not use this preview with personal or work credentials.
+
+The host needs an existing Bitwarden CLI session in `$XDG_RUNTIME_DIR/bw-session` (owned by the host user, mode `0600`). Run the issuer on the Docker host, not in the agent's shell inside the container. It checks the destination before reading the exact item. It does not mount the host vault or send the unlock session to the desktop.
+
+For a native app, use the exact process ID, its executable path as reported by `/proc/<pid>/exe` in the container, the window title, and the accessibility name of an editable password field:
+
+```sh
+python3 scripts/container-desktop-poc/private_input_issue.py "$container" --item "$item_uuid" \
+  native --pid "$pid" --executable "$exe" --window "$title" --field "$field_name"
+```
+
+For a browser login, opt in only on a dedicated test desktop. Close Firefox there first, then run this from the Docker host to make the desktop's normal app links open Firefox with the private-fill receiver enabled:
+
+```sh
+docker exec -i --user cua "$container" /bin/sh -s < scripts/container-desktop-poc/private-firefox-preview.sh
+```
+
+Start the application login normally; don't open the login in the integrated T3 Browser. Keep Firefox's automation port 2828 unpublished. Use the exact HTTPS origin and pathname, without a query string or fragment, and a selector for the one empty, visible field:
+
+```sh
+python3 scripts/container-desktop-poc/private_input_issue.py "$container" --item "$item_uuid" \
+  --username "$account" firefox --origin "$origin" --path "$pathname" --selector 'input[type=password]'
+```
+
+Firefox grants require a saved Bitwarden URI matching the exact HTTPS host and port. `--totp` before `firefox` issues a short-lived code for an explicitly targeted OTP field. An ordinary password grant lasts 90 seconds. Give the printed `grantRef` to the authorized agent to call `desktop_private_fill` on that environment; do not paste the value or use **Take control** to fill. The agent can continue the normal workflow after the fill, but an interactive CAPTCHA, security key, or OS approval still needs the operator. Unsupported fields, changed destinations, and replay are refused; no clipboard or keyboard fallback runs.
 
 `scripted-agent.mjs` is a deterministic ACP fixture, not an AI model. Its provider executes explicitly supplied desktop steps to exercise scheduled runs without model credentials.
 
-## Dummy-only private-input fixture
+## Original dummy-only private-input fixture
 
 `private-input-broker.py` retains the browser-backed fixture used to prove private delivery and destination grants. It cannot read a real vault or issue a Google grant. Its only source is a backend-generated random dummy value, and its issuer only accepts loopback fixture origins.
 
-To run it in the already started container:
+These reproduction steps are for the original image, whose private-input client points at the fixture socket:
 
 1. Close only the container's existing test Firefox, then launch Firefox with `--marionette --new-window about:blank`. Keep the automation listener container-loopback-only; do not publish port 2828.
 2. Install the optional test dependency and copy the fixture:
@@ -97,7 +125,7 @@ To run it in the already started container:
 3. The fixture runs its browser checks and prints an operator-issued one-use grant reference. A permitted agent can pass that reference to `desktop_private_fill`; it never receives the generated value. The grant expires, and the fixture shuts down after five minutes. It does not submit a login form.
 4. After testing, stop the fixture if still running and close the test Firefox. Reopen Firefox without `--marionette` and verify the temporary ports 2828/8765 and broker socket are gone.
 
-The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not production credential-storage patterns. Firefox reported reduced OS security protection under the original Docker policy; its security has not been requalified under the updated profile. Full browser hardening, real vault integration and a production trusted grant-issuance UI remain outside this PoC.
+The fixture includes dummy-only audit assertions and value-retention instrumentation; these are not credential-storage patterns. The preview has no production grant-issuance UI. Firefox reported reduced OS security protection under the original Docker policy; its security has not been requalified under the updated profile.
 
 ## Verification scope
 

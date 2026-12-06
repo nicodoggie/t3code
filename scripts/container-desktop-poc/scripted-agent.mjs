@@ -104,6 +104,16 @@ async function handle({ method, params = {} }) {
       let failure;
       try {
         for (const [index, step] of steps.entries()) {
+          if (typeof step.grantRef === "string" && Object.keys(step).length === 1) {
+            const result = await mcp(
+              session.server,
+              "tools/call",
+              { name: "desktop_private_fill", arguments: { grantRef: step.grantRef } },
+              `step-${index}`,
+            );
+            receipts.push({ tool: "desktop_private_fill", result });
+            continue;
+          }
           if (
             typeof step.tool !== "string" ||
             !step.arguments ||
