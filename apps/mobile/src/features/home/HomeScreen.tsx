@@ -7,6 +7,7 @@ import { useActiveNewTask } from "../../state/active-new-task";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
 import type { ThreadMoveDestination } from "../threads/threadOrder";
+import { SidebarDesktopContainers } from "../threads/SidebarDesktopContainers";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { THREAD_LIST_ROW_LAYOUT } from "../threads/threadListAnimations";
@@ -629,6 +630,7 @@ export function HomeScreen(props: HomeScreenProps) {
       : (props.savedConnectionsById[props.selectedEnvironmentId]?.environmentLabel ??
         "this environment");
   const emptyState = deriveHomeEmptyState(props.catalogState, props.projects.length, m);
+  const desktopContainers = props.visible ? <SidebarDesktopContainers /> : null;
 
   if (!hasAnyThreads) {
     return (
@@ -648,6 +650,7 @@ export function HomeScreen(props: HomeScreenProps) {
             }}
           >
             <View className="w-full max-w-[430px]">
+              {desktopContainers}
               <EmptyState
                 title={emptyState.title}
                 detail={emptyState.detail}
@@ -704,6 +707,7 @@ export function HomeScreen(props: HomeScreenProps) {
           onProjectChange={props.onProjectChange}
         />
       ) : null}
+      {desktopContainers}
     </>
   );
 

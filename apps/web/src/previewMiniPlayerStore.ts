@@ -1,6 +1,7 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { DevicePlatform, ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
+import { desktopSurfaceId, type DesktopTabTarget, useRightPanelStore } from "./rightPanelStore";
 
 export interface PreviewMiniPlayerPosition {
   readonly x: number;
@@ -13,6 +14,7 @@ export interface PreviewMiniPlayerSize {
 }
 
 export type PreviewMiniPlayerSource =
+  | (DesktopTabTarget & { readonly kind: "desktop" })
   | { readonly kind: "browser"; readonly tabId: string }
   | {
       readonly kind: "device";
@@ -49,6 +51,7 @@ interface PreviewMiniPlayerStoreState {
 }
 
 export function previewMiniPlayerSourceKey(source: PreviewMiniPlayerSource): string {
+  if (source.kind === "desktop") return desktopSurfaceId(source);
   return source.kind === "browser"
     ? `browser:${source.tabId}`
     : `device:${encodeURIComponent(source.hostId)}:${encodeURIComponent(source.deviceId)}`;
@@ -141,6 +144,15 @@ export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((
       return { byThreadKey };
     }),
 }));
+
+export function floatDesktopSurface(ref: ScopedThreadRef, target: DesktopTabTarget) {
+  const { environmentId, linkedId, label } = target;
+  usePreviewMiniPlayerStore
+    .getState()
+    .open(ref, { kind: "desktop", environmentId, linkedId, label });
+  useRightPanelStore.getState().setMaximized(ref, false);
+  useRightPanelStore.getState().close(ref);
+}
 
 export function selectThreadPreviewMiniPlayer(
   byThreadKey: Record<string, PreviewMiniPlayerState>,

@@ -1,7 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import { pipe } from "effect/Function";
-import { ChevronsLeftRightEllipsisIcon, PlusIcon, TerminalIcon } from "lucide-react";
+import { ChevronsLeftRightEllipsisIcon, MonitorIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -53,6 +53,8 @@ import {
 import { useEnvironmentQuery } from "~/state/query";
 import { desktopSshHostsStateAtom, filterDiscoveredSshHosts } from "~/state/desktopSshHosts";
 import { type EnvironmentPresentation, useRelayEnvironmentDiscovery } from "~/state/environments";
+import { useDesktopContainerHosts } from "~/state/managedDesktop";
+import { AddDesktopContainerPanel } from "./AddDesktopContainerPanel";
 import type { AddEnvironmentPrefill } from "~/state/linkedThreadView";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { primaryServerKeybindingsAtom } from "~/state/server";
@@ -125,7 +127,14 @@ export function AddEnvironmentDialog({
     }
     return keys;
   })();
-  const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh">("remote");
+  const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh" | "container">(
+    "remote",
+  );
+  const [isCreatingDesktop, setIsCreatingDesktop] = useState(false);
+  const desktopHosts = useDesktopContainerHosts();
+  const offerContainer =
+    !routeTarget && !prefill && (desktopHosts.length > 0 || savedBackendMode === "container");
+  const addingContainer = offerContainer && savedBackendMode === "container";
   const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? initialHost);
   const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
   const [savedBackendSshHost, setSavedBackendSshHost] = useState("");
@@ -378,7 +387,7 @@ export function AddEnvironmentDialog({
     setSavedBackendHost(value);
   };
   const renderConnectionModeCard = (input: {
-    readonly mode: "remote" | "ssh";
+    readonly mode: "remote" | "ssh" | "container";
     readonly title: string;
     readonly description: string;
     readonly icon?: ReactNode;
@@ -392,7 +401,7 @@ export function AddEnvironmentDialog({
           "group flex min-h-24 items-start gap-3 rounded-lg border p-4 text-left",
           selected ? "border-primary/50 bg-primary/5" : "border-border/60 hover:bg-muted/40",
         )}
-        disabled={isAddingSavedBackend}
+        disabled={isAddingSavedBackend || isCreatingDesktop}
         onClick={() => {
           if (!selected) onErrorChange(null);
           setSavedBackendMode(input.mode);
@@ -666,7 +675,12 @@ export function AddEnvironmentDialog({
   );
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen || !isCreatingDesktop) handleOpenChange(nextOpen);
+      }}
+    >
       <Tooltip>
         <TooltipTrigger
           render={
@@ -705,12 +719,21 @@ export function AddEnvironmentDialog({
                     "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
                     { environment: prefill.label },
                   )
-                : gt("Pair another environment to this client.")}
+                : addingContainer
+                  ? gt(
+                      "Create a desktop container on a Linux host. T3 Code links it automatically.",
+                    )
+                  : gt("Pair another environment to this client.")}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div
+              className={cn(
+                "grid gap-3 sm:grid-cols-2",
+                offerContainer && desktopBridge && "sm:grid-cols-3",
+              )}
+            >
               {renderConnectionModeCard({
                 mode: "remote",
                 title: gt("Remote link"),
@@ -725,9 +748,37 @@ export function AddEnvironmentDialog({
                     icon: <TerminalIcon aria-hidden className="size-4" />,
                   })
                 : null}
+              {offerContainer
+                ? renderConnectionModeCard({
+                    mode: "container",
+                    title: gt("Desktop Container"),
+                    description: gt("Run a separate desktop on a Linux host."),
+                    icon: <MonitorIcon aria-hidden className="size-4" />,
+                  })
+                : null}
             </div>
             <AnimatedHeight>
-              {savedBackendMode === "ssh" ? renderSshFields() : renderRemoteModeBody()}
+              {addingContainer ? (
+                <AddDesktopContainerPanel
+                  hosts={desktopHosts}
+                  pending={isCreatingDesktop}
+                  onPendingChange={setIsCreatingDesktop}
+                  onCreated={() => {
+                    handleOpenChange(false);
+                    toastManager.add({
+                      type: "success",
+                      title: gt("Desktop container linked"),
+                      description: gt(
+                        "Open a thread, then choose the desktop in the right panel under Open a surface.",
+                      ),
+                    });
+                  }}
+                />
+              ) : savedBackendMode === "ssh" ? (
+                renderSshFields()
+              ) : (
+                renderRemoteModeBody()
+              )}
             </AnimatedHeight>
           </div>
         </DialogPanel>

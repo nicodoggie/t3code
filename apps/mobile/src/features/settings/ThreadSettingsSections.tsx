@@ -57,6 +57,15 @@ export function SettingsLabsRouteScreen() {
           )}
         />
         <MachineBetaSection
+          title={gt("Containerized Desktops")}
+          icon="desktopcomputer"
+          capability="containerizedDesktops"
+          setting="containerizedDesktopsEnabled"
+          description={gt(
+            "Create, start, and update desktop containers on this Linux host. Requires Docker and Linked environments. Turning this off leaves running desktops available.",
+          )}
+        />
+        <MachineBetaSection
           title={gt("Fast worktree checkout")}
           icon="bolt.circle"
           capability="fastWorktreeCheckout"
@@ -264,7 +273,10 @@ export function NewThreadSettingsSection() {
   );
 }
 
-type MachineBetaSetting = "linkedEnvironmentsEnabled" | "fastWorktreeCheckout";
+type MachineBetaSetting =
+  | "linkedEnvironmentsEnabled"
+  | "containerizedDesktopsEnabled"
+  | "fastWorktreeCheckout";
 
 const AGENT_FEEDBACK_CHOICES: ReadonlyArray<{
   readonly mode: AgentFeedbackMode;
@@ -358,7 +370,7 @@ function MachineBetaSection({
 }: {
   readonly title: string;
   readonly icon: ComponentProps<typeof SettingsSwitchRow>["icon"];
-  readonly capability: "peerLinks" | "fastWorktreeCheckout";
+  readonly capability: "peerLinks" | "containerizedDesktops" | "fastWorktreeCheckout";
   readonly setting: MachineBetaSetting;
   readonly description: string;
 }) {
@@ -398,12 +410,7 @@ function MachineBetaSection({
               onValueChange={(value) =>
                 void updateSettings({
                   environmentId: environment.environmentId,
-                  input: {
-                    patch:
-                      setting === "linkedEnvironmentsEnabled"
-                        ? { linkedEnvironmentsEnabled: value }
-                        : { fastWorktreeCheckout: value },
-                  },
+                  input: { patch: { [setting]: value } },
                 })
               }
             />

@@ -2,6 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { T, useGT } from "gt-react";
+import { PictureInPicture2 } from "lucide-react";
+import type { ComponentProps } from "react";
 import { create } from "zustand";
 import { desktopEnvironment } from "~/state/desktop";
 import { useAtomCommand } from "~/state/use-atom-command";
@@ -28,19 +30,36 @@ export function EnvironmentDesktopDialog() {
       <DialogPopup size="wide">
         <DialogTitle>{gt("Desktop")}</DialogTitle>
         {target ? (
-          <EnvironmentDesktop key={`${target.environmentId}:${target.linkedId}`} {...target} />
+          <div className="flex h-[70dvh] min-h-0 flex-col">
+            <EnvironmentDesktop key={`${target.environmentId}:${target.linkedId}`} {...target} />
+          </div>
         ) : null}
       </DialogPopup>
     </Dialog>
   );
 }
-function EnvironmentDesktop({
+export function EnvironmentDesktopFrame({
+  linkedId,
+  ...props
+}: Omit<ComponentProps<typeof ServerBrowserSurface>, "desktopTarget" | "followSize"> & {
+  readonly linkedId?: EnvironmentId;
+}) {
+  const target = { surface: "desktop" as const, ...(linkedId ? { environmentId: linkedId } : {}) };
+  return <ServerBrowserSurface {...props} desktopTarget={target} followSize={false} />;
+}
+
+export function EnvironmentDesktop({
   environmentId,
   linkedId,
+  visible = true,
+  onFloat,
 }: {
   environmentId: EnvironmentId;
   linkedId?: EnvironmentId;
+  visible?: boolean;
+  onFloat?: () => void;
 }) {
+  const gt = useGT();
   const input = linkedId ? { environmentId: linkedId } : {};
   const state = useAtomValue(desktopEnvironment.state({ environmentId, input }));
   const canTake = useAtomValue(desktopEnvironment.takeControl.permissionAtom(environmentId));
@@ -49,13 +68,13 @@ function EnvironmentDesktop({
   const release = useAtomCommand(desktopEnvironment.releaseControl);
   const value = AsyncResult.isSuccess(state) ? state.value : null;
   return (
-    <div className="flex h-[70dvh] min-h-0 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-2">
       <p className="text-sm text-muted-foreground">
         <T>Human control pauses desktop automation. Releasing control keeps your desktop edits.</T>
       </p>
       {value?.available ? (
         <>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button disabled={!canTake} onClick={() => void take({ environmentId, input })}>
               <T>Take control</T>
             </Button>
@@ -66,13 +85,23 @@ function EnvironmentDesktop({
             >
               <T>Release control</T>
             </Button>
+            {onFloat ? (
+              <Button
+                aria-label={gt("Float preview over chat")}
+                title={gt("Float preview over chat")}
+                size="icon"
+                variant="outline"
+                onClick={onFloat}
+              >
+                <PictureInPicture2 />
+              </Button>
+            ) : null}
           </div>
-          <ServerBrowserSurface
+          <EnvironmentDesktopFrame
             environmentId={environmentId}
-            desktopTarget={{ surface: "desktop", ...(linkedId ? { environmentId: linkedId } : {}) }}
+            {...(linkedId ? { linkedId } : {})}
             interactive={canTake}
-            visible
-            followSize={false}
+            visible={visible}
             className="min-h-0 flex-1"
           />
         </>

@@ -78,6 +78,9 @@ vi.mock("../layout/workspace/workspace-selection-store", () => ({
   workspaceHasColumns: () => false,
 }));
 vi.mock("../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
+vi.mock("../../state/managedDesktop", () => ({ useDesktopContainerHosts: () => [] }));
+vi.mock("./AddDesktopContainerPanel", () => ({ AddDesktopContainerPanel: () => null }));
+vi.mock("../../components/ui/SegmentedControl", () => ({ SegmentedControl: () => null }));
 vi.mock("./CloudEnvironmentRows", () => ({ CloudEnvironmentRows: () => null }));
 vi.mock("./environmentSections", () => ({
   splitEnvironmentSections: () => ({ connectedCloudEnvironments: [] }),

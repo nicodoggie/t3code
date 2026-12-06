@@ -2,7 +2,7 @@ import "~/index.css";
 
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { userEvent } from "vite-plus/test/browser";
+import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
 import type { RightPanelSurface } from "~/rightPanelStore";
@@ -253,6 +253,48 @@ describe("right panel thumb buttons", () => {
     releaseThumbButton(screen.getByTestId("page-canvas").element(), 3);
     expect(actions).toEqual(["back", "forward", "back"]);
   });
+});
+
+describe("linked desktop launcher", () => {
+  it.each(["empty panel", "add menu"])(
+    "opens the default or a named desktop from the %s",
+    async (picker) => {
+      const openOffline = vi.fn();
+      const openDefault = vi.fn();
+      const openOther = vi.fn();
+      const empty = picker === "empty panel";
+      const props = panel(DIFF_SURFACE).props as RightPanelTabsProps;
+      await using screen = await render(
+        <RightPanelTabs
+          {...props}
+          activeSurfaceId={empty ? null : props.activeSurfaceId}
+          desktopChoices={[
+            { id: "offline", title: "Offline desktop", available: false, onOpen: openOffline },
+            { id: "work", title: "Work desktop", available: true, onOpen: openDefault },
+            { id: "qa", title: "QA desktop", available: true, onOpen: openOther },
+          ]}
+        />,
+      );
+      const add = screen.getByRole("button", { name: "Add panel surface" });
+      if (!empty) await userEvent.click(add);
+      await userEvent.keyboard("c");
+      expect(openDefault).toHaveBeenCalledOnce();
+      expect(openOffline).not.toHaveBeenCalled();
+
+      if (empty) {
+        await userEvent.click(screen.getByRole("button", { name: "Choose a desktop container" }));
+      } else {
+        await userEvent.click(add);
+        await userEvent.hover(page.getByRole("menuitem", { name: /^Desktop Container/ }));
+      }
+      await expect
+        .element(page.getByRole("menuitem", { name: "Offline desktop" }))
+        .toHaveAttribute("aria-disabled", "true");
+      await userEvent.click(page.getByRole("menuitem", { name: "QA desktop" }));
+      expect(openOther).toHaveBeenCalledOnce();
+      expect(openDefault).toHaveBeenCalledOnce();
+    },
+  );
 });
 
 const DEVICE_SURFACE: RightPanelSurface = {

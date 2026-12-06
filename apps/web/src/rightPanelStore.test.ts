@@ -41,6 +41,31 @@ async function reloadRightPanelStore() {
 }
 
 describe("rightPanelStore", () => {
+  it("deduplicates desktop tabs by owning host and linked environment and restores them", async () => {
+    const target = {
+      environmentId: EnvironmentId.make("host-1"),
+      linkedId: EnvironmentId.make("desktop-1"),
+      label: "Workbench",
+    };
+    const otherRoute = { ...target, environmentId: EnvironmentId.make("host-2") };
+    const store = useRightPanelStore.getState();
+    store.openDesktop(refA, target);
+    store.openDesktop(refA, otherRoute);
+    store.openDesktop(refA, target);
+    await reloadRightPanelStore();
+    const panel = selectThreadRightPanelState(useRightPanelStore.getState().byThreadKey, refA);
+    expect(panel.surfaces).toEqual([
+      { kind: "desktop", id: "desktop:host-1:desktop-1", ...target },
+      { kind: "desktop", id: "desktop:host-2:desktop-1", ...otherRoute },
+    ]);
+    expect(panel.activeSurfaceId).toBe("desktop:host-1:desktop-1");
+    useRightPanelStore.getState().closeSurface(refA, panel.activeSurfaceId!);
+    expect(useClosedViewStore.getState().entries[0]).toMatchObject({
+      kind: "panel-tab",
+      surface: { kind: "desktop", ...target },
+    });
+  });
+
   it("opens a hosted side chat's panel actions in its parent's panel until unhosted", () => {
     const store = useRightPanelStore.getState();
     const unhost = hostRightPanel(refB, refA);

@@ -22,6 +22,7 @@ export function ManagedDesktopSettings({
     allowed ? desktops.availability({ environmentId, input: {} }) : null,
     useMessages(),
   );
+  const canProvision = !availability.isPending && availability.data?.available === true;
   const resources = useEnvironmentQuery(
     allowed ? desktops.list({ environmentId, input: {} }) : null,
     useMessages(),
@@ -73,7 +74,7 @@ export function ManagedDesktopSettings({
             {gt("Refresh")}
           </Button>
           <Button
-            disabled={pending || availability.data?.available !== true}
+            disabled={pending || !canProvision}
             onClick={() => {
               void run(() => create({ environmentId, input: {} }));
             }}
@@ -116,7 +117,10 @@ export function ManagedDesktopSettings({
               <div className="flex flex-wrap gap-2">
                 <Button
                   disabled={
-                    pending || record.containerState === "running" || record.state === "deleting"
+                    pending ||
+                    !canProvision ||
+                    record.containerState === "running" ||
+                    record.state === "deleting"
                   }
                   onClick={() => {
                     void run(() =>
@@ -137,7 +141,7 @@ export function ManagedDesktopSettings({
                   {gt("Stop desktop")}
                 </Button>
                 <Button
-                  disabled={pending}
+                  disabled={pending || !canProvision}
                   onClick={() => {
                     void confirm(
                       gt(

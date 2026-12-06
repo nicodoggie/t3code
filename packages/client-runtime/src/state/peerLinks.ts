@@ -101,6 +101,7 @@ export function createPeerLinkEnvironmentAtoms<R, E>(
   return {
     list,
     names,
+    refreshLinks,
     /**
      * Rereads `environmentId`'s link names when they lack one of `wanted`, however fresh they
      * are. Links made elsewhere (the CLI, another client, a batch) are not pushed, so a reader

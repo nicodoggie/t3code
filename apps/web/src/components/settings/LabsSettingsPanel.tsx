@@ -31,6 +31,7 @@ export function LabsSettingsPanel() {
         {/* Clerk is only mounted when this build has T3 Connect. */}
         {hasCloudPublicConfig() ? <GuestLinksRowWithSignIn /> : <GuestLinksRow />}
         <LinkedEnvironmentsRow />
+        <ContainerizedDesktopsRow />
         <WorkflowsRow />
         <PromptSuggestionsRow />
         <SimlockHostsRow />
@@ -189,6 +190,44 @@ function LinkedEnvironmentsRow() {
             updateSettings({ linkedEnvironmentsEnabled: Boolean(checked) })
           }
           aria-label={gt("Linked environments")}
+        />
+      }
+    />
+  );
+}
+
+function ContainerizedDesktopsRow() {
+  const searchableSetting = useSearchableSetting();
+  const { scope, connectedEnvironments } = useSettingsScope();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  if (
+    scope.kind === "project" ||
+    scope.kind === "checkout" ||
+    connectedEnvironments.length === 0 ||
+    connectedEnvironments.some(
+      (environment) =>
+        environment.serverConfig?.environment.capabilities.containerizedDesktops !== true,
+    )
+  )
+    return null;
+  return (
+    <SettingsRow
+      serverScoped
+      {...searchableSetting("containerized-desktops-beta")}
+      settingKeys={["containerizedDesktopsEnabled"]}
+      description={gt(
+        "Create, start, and update desktop containers on this Linux host. Requires Docker and Linked environments. Turning this off leaves running desktops available.",
+      )}
+      control={
+        <ScopedSwitch
+          settingKeys={["containerizedDesktopsEnabled"]}
+          checked={settings.containerizedDesktopsEnabled}
+          onCheckedChange={(checked) =>
+            updateSettings({ containerizedDesktopsEnabled: Boolean(checked) })
+          }
+          aria-label={gt("Containerized Desktops")}
         />
       }
     />

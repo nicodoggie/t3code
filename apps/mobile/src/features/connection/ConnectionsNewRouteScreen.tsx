@@ -13,6 +13,9 @@ import {
   type StaticScreenProps,
 } from "@react-navigation/native";
 import type { EnvironmentId } from "@t3tools/contracts";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
+import { useDesktopContainerHosts } from "../../state/managedDesktop";
+import { AddDesktopContainerPanel } from "./AddDesktopContainerPanel";
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -91,6 +94,11 @@ function PairingForm({
     ownAttempt,
   );
   const connecting = isSubmitting || autoConnect.connecting;
+  const [addMode, setAddMode] = useState<"remote" | "container">("remote");
+  const [isCreatingDesktop, setIsCreatingDesktop] = useState(false);
+  const desktopHosts = useDesktopContainerHosts();
+  const offerContainer = routeFor === undefined && linked === null && routePairingUrl === "";
+  const addingContainer = offerContainer && addMode === "container";
   const pairingConnectionError = submitError ?? autoConnect.error;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
@@ -169,6 +177,14 @@ function PairingForm({
     }
   };
 
+  function leaveAddEnvironment() {
+    if (!navigation.canGoBack()) {
+      navigation.dispatch(StackActions.replace("Home"));
+    } else {
+      leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
+    }
+  }
+
   const handleSubmit = async () => {
     const pairingUrl = buildPairingUrl(hostInput, codeInput);
     setOwnAttempt(true);
@@ -183,15 +199,7 @@ function PairingForm({
         ? Haptics.NotificationFeedbackType.Success
         : Haptics.NotificationFeedbackType.Error,
     );
-    if (outcome.ok) {
-      // Replacing with Home would nest it inside any sheet below; return to the opener.
-      if (!navigation.canGoBack()) {
-        navigation.dispatch(StackActions.replace("Home"));
-      } else {
-        // Added from the Settings list, the new environment shows on Environments.
-        leaveSettingsPage(navigation, workspaceHasColumns(), "SettingsEnvironments");
-      }
-    }
+    if (outcome.ok) leaveAddEnvironment();
   };
 
   return (
@@ -201,20 +209,24 @@ function PairingForm({
           ? gt("Connect to {environment}", { environment: linked.label })
           : gt("Add environment")
       }
-      actions={[
-        {
-          accessibilityLabel: connecting
-            ? gt("Connecting", { $context: "connection status" })
-            : gt("Add environment"),
-          loading: connecting,
-          icon: "checkmark",
-          tintColor: headerIconColor,
-          disabled: connectDisabled,
-          onPress: () => {
-            void handleSubmit();
-          },
-        },
-      ]}
+      actions={
+        addingContainer
+          ? []
+          : [
+              {
+                accessibilityLabel: connecting
+                  ? gt("Connecting", { $context: "connection status" })
+                  : gt("Add environment"),
+                loading: connecting,
+                icon: "checkmark",
+                tintColor: headerIconColor,
+                disabled: connectDisabled,
+                onPress: () => {
+                  void handleSubmit();
+                },
+              },
+            ]
+      }
     >
       <ScrollView
         nestedScrollEnabled
@@ -229,64 +241,91 @@ function PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
-          <PairingScanCard
-            cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
-            onScan={handleQrScan}
-            onScanPress={() => {
-              void handleScanPress();
-            }}
-          />
-
-          <View collapsable={false} className="gap-2">
-            <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
-              <T>Or enter it</T>
-            </Text>
-            <View
-              collapsable={false}
-              className={cn(
-                "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card",
-                pairingConnectionError ? "border-danger-foreground" : "border-transparent",
-              )}
-            >
-              <PairingInputRow
-                label={gt("Address")}
-                keyboardType="url"
-                placeholder="192.168.1.100:3773"
-                value={hostInput}
-                onChangeText={handleHostChange}
-              />
-              <View className="ml-4 border-t border-border-subtle" />
-              <PairingInputRow
-                label={gt("Code", { $context: "pairing code field" })}
-                placeholder={gt("Pairing code")}
-                returnKeyType="go"
-                value={codeInput}
-                onChangeText={handleCodeChange}
-                onSubmitEditing={() => {
-                  if (!connectDisabled) void handleSubmit();
+          {offerContainer && (desktopHosts.length > 0 || addingContainer) ? (
+            <SegmentedControl
+              role="tab"
+              options={[
+                { value: "remote", label: gt("Remote link") },
+                { value: "container", label: gt("Desktop Container") },
+              ]}
+              selected={addMode}
+              onSelect={(mode) => {
+                if (!connecting && !isCreatingDesktop) setAddMode(mode);
+              }}
+            />
+          ) : null}
+          {addingContainer ? (
+            <AddDesktopContainerPanel
+              hosts={desktopHosts}
+              pending={isCreatingDesktop}
+              onPendingChange={setIsCreatingDesktop}
+              onCreated={() => {
+                void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                if (navigation.isFocused()) leaveAddEnvironment();
+              }}
+            />
+          ) : (
+            <>
+              <PairingScanCard
+                cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
+                onScan={handleQrScan}
+                onScanPress={() => {
+                  void handleScanPress();
                 }}
               />
-            </View>
-            <Text
-              accessibilityLiveRegion="polite"
-              className={cn(
-                "px-4 text-sm leading-normal",
-                pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
-              )}
-            >
-              {pairingConnectionError ??
-                (linked
-                  ? gt(
-                      "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
-                      { environment: linked.label },
-                    )
-                  : gt(
-                      "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
-                    ))}
-            </Text>
-          </View>
 
-          {hasCloudPublicConfig() ? <T3ConnectSection /> : null}
+              <View collapsable={false} className="gap-2">
+                <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
+                  <T>Or enter it</T>
+                </Text>
+                <View
+                  collapsable={false}
+                  className={cn(
+                    "overflow-hidden rounded-[26px] border-continuous border bg-grouped-card",
+                    pairingConnectionError ? "border-danger-foreground" : "border-transparent",
+                  )}
+                >
+                  <PairingInputRow
+                    label={gt("Address")}
+                    keyboardType="url"
+                    placeholder="192.168.1.100:3773"
+                    value={hostInput}
+                    onChangeText={handleHostChange}
+                  />
+                  <View className="ml-4 border-t border-border-subtle" />
+                  <PairingInputRow
+                    label={gt("Code", { $context: "pairing code field" })}
+                    placeholder={gt("Pairing code")}
+                    returnKeyType="go"
+                    value={codeInput}
+                    onChangeText={handleCodeChange}
+                    onSubmitEditing={() => {
+                      if (!connectDisabled) void handleSubmit();
+                    }}
+                  />
+                </View>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  className={cn(
+                    "px-4 text-sm leading-normal",
+                    pairingConnectionError ? "text-danger-foreground" : "text-foreground-muted",
+                  )}
+                >
+                  {pairingConnectionError ??
+                    (linked
+                      ? gt(
+                          "Create a pairing code on {environment}, in its Settings → Sharing & access or with `t3 auth pairing create`, and enter it here.",
+                          { environment: linked.label },
+                        )
+                      : gt(
+                          "For machines on your local network or tailnet. The machine keeps its own provider credentials.",
+                        ))}
+                </Text>
+              </View>
+
+              {hasCloudPublicConfig() ? <T3ConnectSection /> : null}
+            </>
+          )}
         </View>
       </ScrollView>
     </SettingsScreen>

@@ -207,6 +207,8 @@ import { threadPullRequestPanelTarget } from "./pullRequest/pullRequestDetail.lo
 import { LinkPullRequestDialogHost } from "./pullRequest/LinkPullRequestDialog";
 import { GuestPendingMessages } from "./chat/GuestShareControls";
 import { useDeviceState } from "~/state/device";
+import { useLinkedDesktopContainers } from "~/state/managedDesktop";
+import { desktopSurfaceId } from "../rightPanelStore";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
@@ -1193,6 +1195,30 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
+  const { containers: linkedDesktops, hosts: linkedDesktopHosts } = useLinkedDesktopContainers(
+    rightPanelOpen && activeThreadRef !== null && !embedded,
+  );
+  const desktopChoices = activeThreadRef
+    ? linkedDesktops.map(({ environmentId, linkedId, label, canOpen }) => {
+        const name = label || gt("Desktop Container {id}", { id: linkedId.slice(0, 8) });
+        const host = linkedDesktopHosts.find((entry) => entry.environmentId === environmentId);
+        const title =
+          host && linkedDesktopHosts.length > 1
+            ? gt("{desktop} via {host}", { desktop: name, host: host.label })
+            : name;
+        return {
+          id: desktopSurfaceId({ environmentId, linkedId }),
+          title,
+          available: canOpen,
+          onOpen: () =>
+            useRightPanelStore.getState().openDesktop(activeThreadRef, {
+              environmentId,
+              linkedId,
+              label: title,
+            }),
+        };
+      })
+    : [];
   const rightPanelControlsInPanel =
     shouldUsePlanSidebarSheet && rightPanelPresent && rightPanelOpen;
   const rightPanelControlsAtRoot = rightPanelPresent && !shouldUsePlanSidebarSheet;
@@ -2091,7 +2117,7 @@ export default function ChatView(props: ChatViewProps) {
     activeThreadRef &&
     activePreviewMiniPlayer &&
     previewMiniPlayerVisible &&
-    (activePreviewMiniPlayer.source.kind === "device" || canOperatePreview)
+    (activePreviewMiniPlayer.source.kind !== "browser" || canOperatePreview)
       ? activePreviewMiniPlayer
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
@@ -4269,6 +4295,7 @@ export default function ChatView(props: ChatViewProps) {
           onAddPullRequest={addPullRequestSurfaceStable}
           onAddPullRequests={addPullRequestsSurfaceStable}
           onAddDevice={addDeviceSurfaceStable}
+          desktopChoices={desktopChoices}
           onAddSideChat={sideChatsOffered ? openSideChatStable : undefined}
           browserAvailable={canOperatePreview && browserAvailable}
           terminalAvailable={activeProject !== null && canOperateTerminal}

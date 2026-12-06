@@ -26,6 +26,7 @@ const RIGHT_PANEL_KINDS = [
   "file",
   "preview",
   "device",
+  "desktop",
   "terminal",
   "pull-request",
   "pull-requests",
@@ -44,7 +45,31 @@ export interface DeviceTabTarget {
   name: string;
 }
 
+export interface DesktopTabTarget {
+  readonly environmentId: EnvironmentId;
+  readonly linkedId: EnvironmentId;
+  readonly label: string;
+}
+
+export type DesktopSurface = DesktopTabTarget & { kind: "desktop"; id: `desktop:${string}` };
+
+export function desktopSurfaceId(target: Omit<DesktopTabTarget, "label">): DesktopSurface["id"] {
+  return `desktop:${encodeURIComponent(target.environmentId)}:${encodeURIComponent(target.linkedId)}`;
+}
+
+export function isDesktopSurface(surface: DesktopSurface): boolean {
+  return (
+    typeof surface.environmentId === "string" &&
+    surface.environmentId.length > 0 &&
+    typeof surface.linkedId === "string" &&
+    surface.linkedId.length > 0 &&
+    typeof surface.label === "string" &&
+    surface.id === desktopSurfaceId(surface)
+  );
+}
+
 export type RightPanelSurface =
+  | DesktopSurface
   | { id: `browser:${string}`; kind: "preview"; resourceId: string }
   | { id: "browser:new"; kind: "preview"; resourceId: null }
   | { id: "device" | `device:${string}`; kind: "device"; target?: DeviceTabTarget; title?: string }
@@ -187,7 +212,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "desktop"
     >,
   ) => void;
   /** Opens a side chat or subagent of `ref`'s environment as a tab; `ref` itself has no tab. */
@@ -195,6 +220,7 @@ interface RightPanelStoreState {
   openLinkedThread: (ref: ScopedThreadRef, target: LinkedThreadTarget) => void;
   /** Records the title the linked environment gave, so the tab and a reopened one show it. */
   setLinkedThreadTitle: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
+  openDesktop: (ref: ScopedThreadRef, target: DesktopTabTarget) => void;
   openDevice: (ref: ScopedThreadRef, target: DeviceTabTarget, automatic?: boolean) => void;
   renameDevice: (ref: ScopedThreadRef, surfaceId: string, title: string) => void;
   openBrowser: (ref: ScopedThreadRef, tabId: string | null) => void;
@@ -261,7 +287,7 @@ interface RightPanelStoreState {
     ref: ScopedThreadRef,
     kind: Exclude<
       RightPanelKind,
-      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread"
+      "file" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread" | "desktop"
     >,
   ) => void;
   setThreadPanelOpen: (
@@ -287,7 +313,14 @@ const DEFAULT_THREAD_PANEL_VISIBILITY: ThreadPanelVisibility = {
 const singletonSurface = (
   kind: Exclude<
     RightPanelKind,
-    "file" | "preview" | "terminal" | "pull-request" | "issue" | "thread" | "linked-thread"
+    | "file"
+    | "preview"
+    | "terminal"
+    | "pull-request"
+    | "issue"
+    | "thread"
+    | "linked-thread"
+    | "desktop"
   >,
 ): RightPanelSurface => {
   switch (kind) {
@@ -616,6 +649,8 @@ export function migratePersistedRightPanelState(persistedState: unknown): {
                     }
                     // Also drops kinds this build does not know, such as one a newer build saved.
                     if (!(RIGHT_PANEL_KINDS as ReadonlyArray<unknown>).includes(kind)) return [];
+                    if (surface.kind === "desktop")
+                      return isDesktopSurface(surface) ? [surface] : [];
                     if (surface.kind === "linked-thread") {
                       const decoded = decodeLinkedThreadSurface(surface);
                       return decoded === null ? [] : [decoded];
@@ -848,6 +883,18 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             }
             return upsertSurface(current, singletonSurface(kind));
           }),
+        ),
+      openDesktop: (ref, target) =>
+        set((state) =>
+          userAction(state, scopedThreadKey(ref), (current) =>
+            upsertSurface(current, {
+              kind: "desktop",
+              id: desktopSurfaceId(target),
+              environmentId: target.environmentId,
+              linkedId: target.linkedId,
+              label: target.label,
+            }),
+          ),
         ),
       openDevice: (ref, target, automatic = false) =>
         set((state) =>

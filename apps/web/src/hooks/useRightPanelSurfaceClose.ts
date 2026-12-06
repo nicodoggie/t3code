@@ -13,6 +13,11 @@ import { m } from "../i18n/messages";
 import { confirmTerminalClose } from "../lib/terminalCloseConfirm";
 import { focusPanelTerminalAfterClose } from "../lib/terminalFocus";
 import { readLocalApi } from "../localApi";
+import {
+  selectThreadPreviewMiniPlayer,
+  previewMiniPlayerSourceKey,
+  usePreviewMiniPlayerStore,
+} from "../previewMiniPlayerStore";
 import { setActivePreviewTab, useThreadPreviewState } from "../previewStateStore";
 import {
   selectActiveRightPanelSurface,
@@ -51,6 +56,13 @@ export function useRightPanelSurfaceClose(input: {
   );
 
   const releaseSurfaceResources = (ref: ScopedThreadRef, surface: RightPanelSurface) => {
+    if (surface.kind === "desktop") {
+      const mini = usePreviewMiniPlayerStore.getState();
+      const source = selectThreadPreviewMiniPlayer(mini.byThreadKey, ref)?.source;
+      if (source?.kind === "desktop" && previewMiniPlayerSourceKey(source) === surface.id) {
+        mini.close(ref);
+      }
+    }
     // Without preview access, server state remains until an authorized close or restart.
     if (canOperatePreview && surface.kind === "preview" && surface.resourceId) {
       void closePreviewSession({

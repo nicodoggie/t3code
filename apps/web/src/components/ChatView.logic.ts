@@ -163,6 +163,13 @@ export function shouldRenderPreviewMiniPlayer(
       renderedRightPanelSurface.resourceId === source.tabId
     );
   }
+  if (source.kind === "desktop") {
+    return !(
+      renderedRightPanelSurface?.kind === "desktop" &&
+      renderedRightPanelSurface.environmentId === source.environmentId &&
+      renderedRightPanelSurface.linkedId === source.linkedId
+    );
+  }
   return !(
     renderedRightPanelSurface?.kind === "device" &&
     renderedRightPanelSurface.target?.hostId === source.hostId &&

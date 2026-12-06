@@ -23,6 +23,7 @@ export function ManagedDesktopSettings({
   const availability = useEnvironmentQuery(
     allowed ? desktops.availability({ environmentId, input: {} }) : null,
   );
+  const canProvision = !availability.isPending && availability.data?.available === true;
   const resources = useEnvironmentQuery(
     allowed ? desktops.list({ environmentId, input: {} }) : null,
   );
@@ -78,7 +79,7 @@ export function ManagedDesktopSettings({
       />
       <ListActionRow
         label={gt("Create desktop")}
-        disabled={pending || availability.data?.available !== true}
+        disabled={pending || !canProvision}
         onPress={() => {
           void run(() => create({ environmentId, input: {} }));
         }}
@@ -115,7 +116,10 @@ export function ManagedDesktopSettings({
             <ListActionRow
               label={gt("Start desktop")}
               disabled={
-                pending || record.containerState === "running" || record.state === "deleting"
+                pending ||
+                !canProvision ||
+                record.containerState === "running" ||
+                record.state === "deleting"
               }
               onPress={() => {
                 void run(() => start({ environmentId, input: { resourceId: record.resourceId } }));
@@ -130,7 +134,7 @@ export function ManagedDesktopSettings({
             />
             <ListActionRow
               label={gt("Update desktop")}
-              disabled={pending}
+              disabled={pending || !canProvision}
               onPress={() => {
                 void confirm(
                   gt(

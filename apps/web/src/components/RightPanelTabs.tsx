@@ -51,6 +51,7 @@ import {
   Files,
   Globe2,
   MessagesSquare,
+  MonitorIcon,
   Plus,
   TerminalSquare,
   Volume2Icon,
@@ -117,7 +118,15 @@ import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
 import { observeResize } from "~/lib/observeResize";
 import { surfaceShortcutKey } from "~/lib/surfaceShortcutKey";
 
+interface SurfaceChoice {
+  readonly id: string;
+  readonly title: string;
+  readonly available: boolean;
+  readonly onOpen: () => void;
+}
+
 export interface RightPanelTabsProps {
+  desktopChoices?: readonly SurfaceChoice[];
   mode: PreviewPanelMode;
   maximized?: boolean;
   open?: boolean;
@@ -184,7 +193,7 @@ export interface PullRequestTabStatus {
 
 export type PullRequestTabStatusSeed = Pick<PullRequestTabStatus, "state" | "isDraft">;
 
-function shouldOpenDefaultBrowserProfileFromMenuClick(pointerType: string | undefined): boolean {
+function shouldOpenDefaultChoiceFromMenuClick(pointerType: string | undefined): boolean {
   return pointerType !== "touch";
 }
 
@@ -289,7 +298,10 @@ export function surfaceShortcutActionForKey<
   if (event.metaKey || event.ctrlKey || event.altKey) return null;
   const key = surfaceShortcutKey(event);
   return (
-    actions.find((action) => action.available && action.shortcut.toLowerCase() === key) ?? null
+    actions.find(
+      (action) =>
+        action.available && action.shortcut !== "" && action.shortcut.toLowerCase() === key,
+    ) ?? null
   );
 }
 
@@ -314,8 +326,8 @@ function DisabledReasonTooltip(props: { reason: string; trigger: ReactElement })
 
 function SurfaceMenuItem(props: {
   available: boolean;
-  disabledReason?: string;
-  shortcut: string;
+  disabledReason?: string | undefined;
+  shortcut?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -327,17 +339,47 @@ function SurfaceMenuItem(props: {
       aria-keyshortcuts={props.shortcut}
     >
       {props.children}
-      <MenuShortcut>{props.shortcut}</MenuShortcut>
+      {props.shortcut && <MenuShortcut>{props.shortcut}</MenuShortcut>}
     </MenuItem>
   );
   if (props.available || !props.disabledReason) return item;
   return <DisabledReasonTooltip reason={props.disabledReason} trigger={item} />;
 }
 
+function SurfaceChoiceItems({ choices }: { choices: readonly SurfaceChoice[] }) {
+  const gt = useGT();
+  return choices.map((choice) => (
+    <SurfaceMenuItem
+      key={choice.id}
+      available={choice.available}
+      disabledReason={
+        choice.available ? undefined : gt("{desktop} is unavailable", { desktop: choice.title })
+      }
+      onClick={choice.onOpen}
+    >
+      <span className="min-w-0 truncate">{choice.title}</span>
+    </SurfaceMenuItem>
+  ));
+}
+
+function desktopSurfaceAction(choices: readonly SurfaceChoice[], resolve: MessageResolver) {
+  const label = msg("Desktop Container");
+  const defaultChoice = choices.find((choice) => choice.available);
+  return {
+    label,
+    icon: MonitorIcon,
+    shortcut: "C",
+    available: defaultChoice !== undefined,
+    disabledReason: resolve(msg("{desktop} is unavailable", { desktop: resolve(label) })),
+    onClick: () => defaultChoice?.onOpen(),
+    choices,
+  };
+}
+
 function RightPanelEmptyState(props: {
+  desktops: readonly ReturnType<typeof desktopSurfaceAction>[];
   onAddBrowser: () => void;
-  onAddBrowserInProfile: (profileId: string) => void;
-  browserProfiles: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+  browserChoices: readonly SurfaceChoice[];
   onAddTerminal: () => void;
   onAddDiff: () => void;
   onAddFiles: () => void;
@@ -368,7 +410,9 @@ function RightPanelEmptyState(props: {
       available: props.browserAvailable,
       disabledReason: messages(SURFACE_UNAVAILABLE_HINTS.browser),
       onClick: props.onAddBrowser,
+      choices: props.browserAvailable ? props.browserChoices : [],
     },
+    ...props.desktops,
     {
       label: msg("Terminal"),
       icon: TerminalSquare,
@@ -512,8 +556,19 @@ function RightPanelEmptyState(props: {
           <T>Open a surface</T>
         </h3>
         <div className="flex flex-col gap-0.5">
-          {actions.map((action) =>
-            action.available ? (
+          {actions.map((action) => {
+            const choices =
+              "choices" in action && action.choices.length > 1 ? action.choices : null;
+            const content = (
+              <>
+                {actionIcon(action)}
+                <span className={cn("min-w-0 flex-1 truncate", choices && "pr-7")}>
+                  {messages(action.label)}
+                </span>
+                <Kbd>{action.shortcut}</Kbd>
+              </>
+            );
+            return (
               <div
                 key={action.label}
                 className="group relative"
@@ -524,31 +579,42 @@ function RightPanelEmptyState(props: {
                   )
                 }
               >
-                <button
-                  type="button"
-                  onClick={action.onClick}
-                  className={cn(
-                    "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
-                    isHighlighted(action) && "bg-accent/60",
-                  )}
-                >
-                  {actionIcon(action, "size-4")}
-                  <span
+                {action.available ? (
+                  <button
+                    type="button"
+                    aria-keyshortcuts={action.shortcut}
+                    onClick={action.onClick}
                     className={cn(
-                      "min-w-0 flex-1 truncate",
-                      action.label === "Browser" && props.browserProfiles.length > 1 && "pr-7",
+                      "flex h-8 w-full cursor-pointer items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm transition-colors group-hover:bg-accent/60",
+                      isHighlighted(action) && "bg-accent/60",
                     )}
                   >
-                    {messages(action.label)}
-                  </span>
-                  <Kbd>{action.shortcut}</Kbd>
-                </button>
-                {action.label === "Browser" && props.browserProfiles.length > 1 ? (
+                    {content}
+                  </button>
+                ) : (
+                  <DisabledReasonTooltip
+                    reason={action.disabledReason}
+                    trigger={
+                      <div
+                        tabIndex={0}
+                        aria-disabled="true"
+                        className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
+                      >
+                        {content}
+                      </div>
+                    }
+                  />
+                )}
+                {choices ? (
                   <Menu>
                     <MenuTrigger
                       render={
                         <Button
-                          aria-label={gt("Open browser in a profile")}
+                          aria-label={
+                            action.label === "Browser"
+                              ? gt("Open browser in a profile")
+                              : gt("Choose a desktop container")
+                          }
                           className="absolute top-1/2 right-8 -translate-y-1/2"
                           size="icon-xs"
                           variant="ghost-muted"
@@ -558,36 +624,13 @@ function RightPanelEmptyState(props: {
                       <ChevronDown className="size-3.5" />
                     </MenuTrigger>
                     <MenuPopup align="end" side="bottom" sideOffset={6} className="max-w-56">
-                      {props.browserProfiles.map((profile) => (
-                        <MenuItem
-                          key={profile.id}
-                          onClick={() => props.onAddBrowserInProfile(profile.id)}
-                        >
-                          <span className="min-w-0 truncate">{profile.name}</span>
-                        </MenuItem>
-                      ))}
+                      <SurfaceChoiceItems choices={choices} />
                     </MenuPopup>
                   </Menu>
                 ) : null}
               </div>
-            ) : (
-              <DisabledReasonTooltip
-                key={action.label}
-                reason={action.disabledReason}
-                trigger={
-                  <div
-                    tabIndex={0}
-                    aria-disabled="true"
-                    className="flex h-8 w-full cursor-default items-center gap-2.5 rounded-(--control-radius) px-2.5 text-left text-sm opacity-50"
-                  >
-                    {actionIcon(action, "size-4")}
-                    <span className="min-w-0 flex-1 truncate">{messages(action.label)}</span>
-                    <Kbd>{action.shortcut}</Kbd>
-                  </div>
-                }
-              />
-            ),
-          )}
+            );
+          })}
         </div>
       </div>
     </div>
@@ -621,6 +664,8 @@ function surfaceTitle(
     case "issue":
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
+    case "desktop":
+      return surface.label;
     case "device":
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
     case "thread":
@@ -725,6 +770,8 @@ function SurfaceIcon({
       return <SideChatTabIcon environmentId={environmentId} threadId={surface.threadId} />;
     case "linked-thread":
       return <MessagesSquare className="size-3 shrink-0" />;
+    case "desktop":
+      return <MonitorIcon className="size-3 shrink-0" />;
     case "device":
       return surface.target?.platform === "ios" ? (
         <AppleIcon className="size-3 shrink-0" />
@@ -1203,6 +1250,15 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
     });
   };
 
+  const { onAddBrowserInProfile } = props;
+  const browserChoices = browserProfiles.map((profile) => ({
+    id: profile.id,
+    title: profile.name,
+    available: true,
+    onOpen: () => onAddBrowserInProfile(profile.id),
+  }));
+  const desktopChoices = props.desktopChoices ?? [];
+  const desktops = desktopChoices.length ? [desktopSurfaceAction(desktopChoices, messages)] : [];
   const addSurfaceActions = [
     {
       label: msg("Browser"),
@@ -1211,7 +1267,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       available: props.browserAvailable,
       disabledReason: messages(SURFACE_DISABLED_REASONS.browser),
       onClick: props.onAddBrowser,
+      choices: props.browserAvailable ? browserChoices : [],
     },
+    ...desktops,
     {
       label: msg("Terminal"),
       icon: TerminalSquare,
@@ -1573,19 +1631,26 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                 >
                   {addSurfaceActions.map((action) => {
                     const Icon = action.icon;
-                    if (action.label === "Browser" && action.available) {
+                    if (
+                      "choices" in action &&
+                      (action.choices.length > 1 ||
+                        (action.label === "Browser" && action.available))
+                    ) {
                       return (
                         <MenuSub key={action.label}>
                           <MenuSubTrigger
                             className="[&>svg:last-child]:ms-0"
-                            aria-keyshortcuts={action.shortcut}
+                            aria-keyshortcuts={action.available ? action.shortcut : undefined}
                             onClick={(event) => {
                               const pointerType =
                                 "pointerType" in event.nativeEvent &&
                                 typeof event.nativeEvent.pointerType === "string"
                                   ? event.nativeEvent.pointerType
                                   : undefined;
-                              if (!shouldOpenDefaultBrowserProfileFromMenuClick(pointerType))
+                              if (
+                                !action.available ||
+                                !shouldOpenDefaultChoiceFromMenuClick(pointerType)
+                              )
                                 return;
                               setAddSurfaceMenuOpen(false);
                               action.onClick();
@@ -1593,17 +1658,10 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                           >
                             <Icon />
                             {messages(action.label)}
-                            <MenuShortcut>{action.shortcut}</MenuShortcut>
+                            {action.available && <MenuShortcut>{action.shortcut}</MenuShortcut>}
                           </MenuSubTrigger>
                           <MenuSubPopup className="max-w-56">
-                            {browserProfiles.map((profile) => (
-                              <MenuItem
-                                key={profile.id}
-                                onClick={() => props.onAddBrowserInProfile(profile.id)}
-                              >
-                                <span className="min-w-0 truncate">{profile.name}</span>
-                              </MenuItem>
-                            ))}
+                            <SurfaceChoiceItems choices={action.choices} />
                           </MenuSubPopup>
                         </MenuSub>
                       );
@@ -1688,9 +1746,9 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
       <div className="flex min-h-0 flex-1 flex-col" data-right-panel-surface-content>
         {props.activeSurfaceId === null ? (
           <RightPanelEmptyState
+            desktops={desktops}
             onAddBrowser={props.onAddBrowser}
-            onAddBrowserInProfile={props.onAddBrowserInProfile}
-            browserProfiles={browserProfiles}
+            browserChoices={browserChoices}
             onAddTerminal={props.onAddTerminal}
             onAddDiff={props.onAddDiff}
             onAddFiles={props.onAddFiles}

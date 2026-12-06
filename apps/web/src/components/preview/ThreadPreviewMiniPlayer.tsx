@@ -54,6 +54,7 @@ import {
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useDeviceState } from "~/state/device";
 
+import { EnvironmentDesktopFrame } from "../EnvironmentDesktop";
 import { DeviceStreamView } from "../device/DeviceStreamView";
 import type { DeviceScreenSize } from "@t3tools/client-runtime/device/stream";
 import { Atom } from "effect/reactivity";
@@ -165,6 +166,12 @@ function useBrowserMiniPlayerSource(threadRef: ScopedThreadRef | null, tabId: st
   return { serverEpoch: previewState.serverEpoch, snapshot, desktopOverlay, serverTab, sourceSize };
 }
 
+const DEFAULT_DESKTOP_PREVIEW_SIZE = resolvePreviewMiniPlayerSourceSize(
+  FILL_PREVIEW_VIEWPORT,
+  null,
+  1,
+);
+
 /** The mini player as the chat canvas lays it out; null when no player renders. */
 export function useThreadPreviewCanvasSource(
   threadRef: ScopedThreadRef | null,
@@ -180,6 +187,14 @@ export function useThreadPreviewCanvasSource(
     threadRef && source?.kind === "device"
       ? deviceStreamScreenAtom(miniPlayerDeviceViewId(threadRef, source))
       : NO_DEVICE_SCREEN_ATOM,
+  );
+  const desktopViewport = useStreamedSourceSize((state) =>
+    threadRef &&
+    source?.kind === "desktop" &&
+    sourceKey !== null &&
+    state?.key === streamedSourceKey(threadRef, sourceKey)
+      ? state.viewport
+      : null,
   );
   const heldSource = useHeldSourceSize((state) =>
     threadRef && sourceKey !== null && state?.key === streamedSourceKey(threadRef, sourceKey)
@@ -197,12 +212,24 @@ export function useThreadPreviewCanvasSource(
       heldSource ??
       (source.kind === "browser"
         ? browser.sourceSize
-        : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
+        : source.kind === "desktop"
+          ? (desktopViewport ?? DEFAULT_DESKTOP_PREVIEW_SIZE)
+          : resolveDeviceMiniPlayerSourceSize(source.platform, screen)),
   };
 }
 
 export function ThreadPreviewMiniPlayer({ threadRef, miniPlayer }: Props) {
   const { source } = miniPlayer;
+  if (source.kind === "desktop") {
+    return (
+      <DesktopMiniPlayer
+        key={previewMiniPlayerSourceKey(source)}
+        threadRef={threadRef}
+        miniPlayer={miniPlayer}
+        source={source}
+      />
+    );
+  }
   return source.kind === "browser" ? (
     <BrowserMiniPlayer
       key={source.tabId}
@@ -375,6 +402,54 @@ function BrowserMiniPlayer({ threadRef, tabId, miniPlayer }: Props & { readonly 
           </>
         )
       }
+    </MiniPlayerShell>
+  );
+}
+
+function DesktopMiniPlayer({
+  threadRef,
+  miniPlayer,
+  source,
+}: Props & { readonly source: Extract<PreviewMiniPlayerSource, { kind: "desktop" }> }) {
+  const gt = useGT();
+  const key = streamedSourceKey(threadRef, previewMiniPlayerSourceKey(source));
+  const viewport = useStreamedSourceSize((state) => (state?.key === key ? state.viewport : null));
+  return (
+    <MiniPlayerShell
+      threadRef={threadRef}
+      miniPlayer={miniPlayer}
+      sourceSize={viewport ?? DEFAULT_DESKTOP_PREVIEW_SIZE}
+      label={gt("Floating desktop preview")}
+      onOpenInPanel={() => {
+        usePreviewMiniPlayerStore.getState().close(threadRef);
+        useRightPanelStore.getState().openDesktop(threadRef, source);
+      }}
+    >
+      {() => (
+        <div
+          className="absolute inset-0 overflow-hidden rounded-[inherit]"
+          style={{ zIndex: PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX }}
+        >
+          <EnvironmentDesktopFrame
+            environmentId={source.environmentId}
+            linkedId={source.linkedId}
+            visible
+            interactive={false}
+            onViewport={(next) =>
+              useStreamedSourceSize.setState(
+                (state) =>
+                  state?.key === key &&
+                  state.viewport.width === next.width &&
+                  state.viewport.height === next.height
+                    ? state
+                    : { key, viewport: next },
+                true,
+              )
+            }
+            className="size-full"
+          />
+        </div>
+      )}
     </MiniPlayerShell>
   );
 }

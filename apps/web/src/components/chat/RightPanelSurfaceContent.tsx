@@ -12,6 +12,8 @@ import type {
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { lazy, Suspense } from "react";
+import { EnvironmentDesktop } from "../EnvironmentDesktop";
+import { floatDesktopSurface } from "../../previewMiniPlayerStore";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
@@ -91,6 +93,16 @@ export function RightPanelSurfaceContent(props: {
   const gt = useGT();
   if (surface === null) return null;
   switch (surface.kind) {
+    case "desktop":
+      return (
+        <EnvironmentDesktop
+          key={surface.id}
+          environmentId={surface.environmentId}
+          linkedId={surface.linkedId}
+          visible={visible}
+          onFloat={() => floatDesktopSurface(threadRef, surface)}
+        />
+      );
     case "preview":
       return (
         <Suspense fallback={null}>
