@@ -169,8 +169,11 @@ if (window !== window.top || location.origin !== origin || location.pathname !==
     (expectedUrl && location.href !== expectedUrl)) return null;
 const matches = [...document.querySelectorAll(selector)].filter(el => {
   if (el.tagName !== 'INPUT' || el.disabled || el.readOnly || el.value !== '') return false;
+  // Google's authenticator field omits the standard OTP markers.
+  const googleTotp = origin === 'https://accounts.google.com' && path === '/v3/signin/challenge/totp' &&
+    el.type === 'tel' && el.id === 'totpPin' && el.name === 'totpPin';
   const protectedField = kind === 'password' ? el.type === 'password' :
-    el.autocomplete === 'one-time-code' || (el.type === 'tel' && el.inputMode === 'numeric');
+    el.autocomplete === 'one-time-code' || (el.type === 'tel' && el.inputMode === 'numeric') || googleTotp;
   if (!protectedField || !el.getClientRects().length) return false;
   const style = getComputedStyle(el);
   return style.visibility === 'visible' && Number(style.opacity) > 0;

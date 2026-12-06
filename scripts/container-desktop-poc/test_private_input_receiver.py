@@ -1,8 +1,44 @@
+import json
+import shutil
+import subprocess
 import unittest
 from unittest.mock import Mock, patch
 
 from private_input_issue import authorized_uri
-from private_input_receiver import Broker, Refused
+from private_input_receiver import BROWSER_CHECK, Broker, Refused
+
+
+@unittest.skipUnless(shutil.which('node'), 'Node is required to exercise the browser predicate')
+class BrowserDestination(unittest.TestCase):
+    def test_google_authenticator_field_is_accepted_only_at_its_exact_destination(self):
+        google = 'https://accounts.google.com'
+        route = '/v3/signin/challenge/totp'
+        field = {'id': 'totpPin', 'name': 'totpPin', 'type': 'tel', 'autocomplete': 'off', 'inputMode': ''}
+        cases = [
+            (google, route, field, True),
+            ('https://accounts.example.test', route, field, False),
+            (google, '/v3/signin/challenge/pwd', field, False),
+            (google, route, {**field, 'name': 'phone'}, False),
+            (google, route, {**field, 'id': 'phone'}, False),
+            (google, route, {**field, 'type': 'text'}, False),
+        ]
+        harness = '''
+const [check, cases] = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
+const verify = new Function('window', 'location', 'document', 'getComputedStyle',
+    'return function () {' + check + '}');
+const results = cases.map(([origin, path, attrs]) => {
+  const window = {}; window.top = window;
+  const location = { origin, pathname: path, href: origin + path };
+  const field = {tagName: 'INPUT', value: '', getClientRects: () => [1], ...attrs};
+  const document = {querySelectorAll: () => [field]};
+  const style = () => ({visibility: 'visible', opacity: 1});
+  return verify(window, location, document, style)(origin, path, 'input', 'totp', null, null, null) !== null;
+});
+console.log(JSON.stringify(results));
+'''
+        proof = subprocess.run(['node', '-e', harness], input=json.dumps([BROWSER_CHECK, cases]),
+                               text=True, capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(proof.stdout), [case[-1] for case in cases])
 
 
 class VaultDestination(unittest.TestCase):
