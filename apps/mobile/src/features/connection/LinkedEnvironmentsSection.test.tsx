@@ -26,9 +26,12 @@ vi.mock("@react-navigation/native", async () => {
     realpathSync(require.resolve("@react-navigation/native/package.json")),
   );
   // Use the shipped focus hook without importing the React Native view layer.
-  const { NavigationContext, useFocusEffect }: typeof import("@react-navigation/native") =
-    nativeRequire("@react-navigation/core");
-  return { NavigationContext, useFocusEffect };
+  const {
+    NavigationContext,
+    useFocusEffect,
+    useNavigation,
+  }: typeof import("@react-navigation/native") = nativeRequire("@react-navigation/core");
+  return { NavigationContext, useFocusEffect, useNavigation };
 });
 const appState = vi.hoisted(() => ({ listeners: new Set<(state: string) => void>() }));
 
@@ -44,6 +47,7 @@ vi.mock("react-native", () => ({
 vi.mock("../../components/ui/AppText", () => ({
   AppText: ({ children }: { children?: ReactNode }) => children,
 }));
+vi.mock("../../components/ui/Button", () => ({ Button: () => null }));
 vi.mock("../settings/components/SettingsSection", () => ({
   SettingsSection: ({ children }: { children?: ReactNode }) => children,
 }));

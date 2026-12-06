@@ -46,12 +46,11 @@ export function ManagedDesktopSettings({
         setError(gt("Managed desktop operation failed. Refresh and try again."));
     } catch {
       setError(gt("Managed desktop operation failed. Refresh and try again."));
-    } finally {
-      setPending(false);
-      refreshLinks();
-      resources.refresh();
-      availability.refresh();
     }
+    setPending(false);
+    refreshLinks();
+    resources.refresh();
+    availability.refresh();
   }
   async function confirm(message: string, action: () => void) {
     if (await requestConfirmDialog(message, { variant: "destructive" })) action();
