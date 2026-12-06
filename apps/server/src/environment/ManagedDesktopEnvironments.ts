@@ -19,6 +19,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Config from "../config.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
@@ -63,6 +64,7 @@ const make = Effect.gen(function* () {
   const env = yield* HostProcess.Environment;
   const runner = yield* ProcessRunner.ProcessRunner;
   const peers = yield* PeerLinks.PeerLinks;
+  const settings = yield* ServerSettings.ServerSettingsService;
   const identity = yield* ServerEnvironment.ServerEnvironment;
   const owner = yield* identity.getEnvironmentId;
   const permit = yield* Semaphore.make(1);
@@ -200,7 +202,10 @@ const make = Effect.gen(function* () {
     const unavailable = (
       reason: ManagedDesktopAvailability["reason"],
     ): ManagedDesktopAvailability => ({ available: false, reason });
-    if (env.T3CODE_CONTAINER_DESKTOP_ENABLED !== "1") return unavailable("disabled");
+    const { containerizedDesktopsEnabled } = yield* settings.getSettings.pipe(
+      Effect.mapError(() => error("storage")),
+    );
+    if (!containerizedDesktopsEnabled) return unavailable("disabled");
     if ((yield* HostProcess.Platform) !== "linux") return unavailable("unsupported-platform");
     if (!(yield* peers.enabled)) return unavailable("links-disabled");
     if (!(yield* fs.exists(profile).pipe(Effect.orElseSucceed(() => false))))
@@ -309,10 +314,10 @@ const make = Effect.gen(function* () {
     (input: typeof ManagedDesktopInput.Type) =>
       locked(
         Effect.gen(function* () {
+          yield* preflight();
           let r = yield* read(input);
           if (r.state === "deleted" || r.state === "deleting") return yield* error("identity");
           r = invalidate(yield* reconcile(r));
-          yield* preflight();
           if (!r.containerId) {
             yield* docker(["volume", "create", ...labels(r), r.volumeName]);
             r = yield* provision(r);
@@ -331,36 +336,45 @@ const make = Effect.gen(function* () {
         Effect.gen(function* () {
           if (!(yield* fs.exists(directory))) return [];
           const files = yield* fs.readDirectory(directory);
-          const links = yield* peers.list.pipe(Effect.orElseSucceed(() => null));
-          return yield* Effect.forEach(
+          const records = yield* Effect.forEach(
             files.filter((name) => /^[a-f0-9-]{36}\.json$/.test(name)),
-            (name) =>
-              Effect.gen(function* () {
-                const r = yield* read({ resourceId: name.slice(0, -5) });
-                const containerState = r.containerId
-                  ? yield* inspect("container", r.containerId).pipe(
-                      Effect.map((row) =>
-                        !row
-                          ? ("missing" as const)
-                          : row.State
-                            ? row.State.Running
-                              ? ("running" as const)
-                              : ("stopped" as const)
-                            : ("unknown" as const),
-                      ),
-                      Effect.orElseSucceed(() => "unknown" as const),
-                    )
-                  : ("missing" as const);
-                return {
-                  ...r,
-                  containerState,
-                  linkStatus:
-                    links === null
-                      ? ("unknown" as const)
-                      : (links.find((link) => link.environmentId === r.childEnvironmentId)
-                          ?.status ?? ("unlinked" as const)),
-                };
-              }),
+            (name) => read({ resourceId: name.slice(0, -5) }),
+          );
+          const linkedIds = new Set(
+            records.flatMap((record) =>
+              record.containerId === null ? [] : [EnvironmentId.make(record.childEnvironmentId)],
+            ),
+          );
+          const links = yield* peers.listFor(linkedIds).pipe(Effect.orElseSucceed(() => null));
+          const linksById =
+            links === null ? null : new Map(links.map((link) => [link.environmentId, link]));
+          return yield* Effect.forEach(records, (r) =>
+            Effect.gen(function* () {
+              const link = linksById?.get(EnvironmentId.make(r.childEnvironmentId));
+              const containerState = r.containerId
+                ? yield* inspect("container", r.containerId).pipe(
+                    Effect.map((row) =>
+                      !row
+                        ? ("missing" as const)
+                        : row.State
+                          ? row.State.Running
+                            ? ("running" as const)
+                            : ("stopped" as const)
+                          : ("unknown" as const),
+                    ),
+                    Effect.orElseSucceed(() => "unknown" as const),
+                  )
+                : ("missing" as const);
+              return {
+                ...r,
+                containerState,
+                linkStatus:
+                  linksById === null
+                    ? ("unknown" as const)
+                    : (link?.status ?? ("unlinked" as const)),
+                ...(link ? { linkLabel: link.label } : {}),
+              };
+            }),
           );
         }),
       ),

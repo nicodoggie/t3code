@@ -148,6 +148,10 @@ it.effect("routes peer reads to readers and sees uncommitted link updates", () =
     );
     expect(reads).toHaveLength(2);
     expect(reads.map((row) => row.connection)).toEqual(["reader", "reader"]);
+    expect(yield* links.listFor(new Set([laptop.environmentId]))).toEqual([]);
+    expect((yield* links.listFor(new Set([box.environmentId]))).map((link) => link.label)).toEqual([
+      "Box",
+    ]);
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* sql`UPDATE peer_environment_links SET label = 'Uncommitted box'`;

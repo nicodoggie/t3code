@@ -3,6 +3,7 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EnvironmentId, ManagedDesktopRecord, PeerLinkError } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -11,6 +12,7 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as Config from "../config.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ProcessRunner from "../processRunner.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
 import * as Managed from "./ManagedDesktopEnvironments.ts";
 
@@ -33,6 +35,25 @@ const fixture = Effect.fn(function* (
     link: never,
     linkUnlessLinked: never,
     list: Effect.succeed([]),
+    listFor: (ids) =>
+      Effect.sync(() => {
+        if (scenario !== "linked") return [];
+        expect([...ids]).toEqual(["child"]);
+        const now = DateTime.makeUnsafe(0);
+        return [
+          {
+            environmentId: EnvironmentId.make("child"),
+            label: "Desktop container",
+            urls: ["http://127.0.0.1:5000"],
+            access: "full-access" as const,
+            linkedAt: now,
+            expiresAt: now,
+            lastReachedAt: null,
+            lastError: null,
+            status: "reachable" as const,
+          },
+        ];
+      }),
     names: Effect.succeed([]),
     get: () => Effect.succeedNone,
     unlink: (id) => {
@@ -45,11 +66,14 @@ const fixture = Effect.fn(function* (
     recordOutcome: () => Effect.void,
     recordExpiry: () => Effect.void,
   };
+  const settings = ServerSettings.ServerSettingsService.layerTest(
+    enabled ? { containerizedDesktopsEnabled: true } : {},
+  );
   const layer = Managed.layer.pipe(
     Layer.provide(Config.layerTest(process.cwd(), dir)),
+    Layer.provideMerge(settings),
     Layer.provide(
       Layer.succeed(HostProcess.Environment, {
-        T3CODE_CONTAINER_DESKTOP_ENABLED: enabled ? "1" : "0",
         T3CODE_CONTAINER_DESKTOP_SECCOMP_PATH: import.meta.filename,
       }),
     ),
@@ -135,16 +159,28 @@ const fixture = Effect.fn(function* (
   return { layer, calls, dir, unlinked, profiles };
 });
 
-it.effect("disabled feature performs no Docker calls", () =>
-  Effect.gen(function* () {
-    const f = yield* fixture(false);
-    yield* Effect.gen(function* () {
-      const service = yield* Managed.ManagedDesktopEnvironments;
-      expect(yield* service.availability()).toEqual({ available: false, reason: "disabled" });
-      expect((yield* service.create().pipe(Effect.flip)).reason).toBe("prerequisite");
-      expect(f.calls).toEqual([]);
-    }).pipe(Effect.provide(f.layer));
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect(
+  "changes provisioning availability live and refuses new work before Docker while off",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture(false);
+      yield* Effect.gen(function* () {
+        const service = yield* Managed.ManagedDesktopEnvironments;
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const input = { resourceId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" };
+        expect(yield* service.availability()).toEqual({ available: false, reason: "disabled" });
+        yield* settings.updateSettings({ containerizedDesktopsEnabled: true });
+        expect(yield* service.availability()).toEqual({ available: true, reason: "ready" });
+        const previousCalls = f.calls.length;
+        yield* settings.updateSettings({ containerizedDesktopsEnabled: false });
+        expect(yield* service.availability()).toEqual({ available: false, reason: "disabled" });
+        expect((yield* service.create().pipe(Effect.flip)).reason).toBe("prerequisite");
+        expect((yield* service.start(input).pipe(Effect.flip)).reason).toBe("prerequisite");
+        expect((yield* service.update(input).pipe(Effect.flip)).reason).toBe("prerequisite");
+        expect(f.calls.slice(previousCalls)).toEqual([]);
+        expect(yield* service.list()).toEqual([]);
+      }).pipe(Effect.provide(f.layer));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([
@@ -164,7 +200,7 @@ it.effect.each([
 
 it.effect("persists pending deletion, rejects stale confirmation and mismatched identities", () =>
   Effect.gen(function* () {
-    const f = yield* fixture();
+    const f = yield* fixture(true, "", false, "linked");
     yield* Effect.gen(function* () {
       const config = yield* Config.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
@@ -187,7 +223,11 @@ it.effect("persists pending deletion, rejects stale confirmation and mismatched 
       );
       const service = yield* Managed.ManagedDesktopEnvironments;
       const pending = yield* service.requestDelete(record);
-      expect((yield* service.list())[0]?.pendingDelete).toEqual(pending.pendingDelete);
+      expect((yield* service.list())[0]).toMatchObject({
+        pendingDelete: pending.pendingDelete,
+        linkLabel: "Desktop container",
+        linkStatus: "reachable",
+      });
       yield* service.cancelDelete(record);
       expect(
         (yield* service
@@ -235,42 +275,44 @@ it.effect.each(["volume", "--pull"])(
     }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
-it.effect("stop preserves home, child identity and container while invalidating deletion", () =>
-  Effect.gen(function* () {
-    const f = yield* fixture(true, "", true);
-    yield* Effect.gen(function* () {
-      const config = yield* Config.ServerConfig;
-      const fs = yield* FileSystem.FileSystem;
-      const record: ManagedDesktopRecord = {
-        resourceId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-        ownerEnvironmentId: owner,
-        generation: 2,
-        containerId: "a".repeat(64),
-        volumeName: "managed-volume",
-        childEnvironmentId: "child",
-        image: "image",
-        imageDigest: "sha256:digest",
-        state: "running",
-        pendingDelete: null,
-      };
-      yield* fs.makeDirectory(`${config.stateDir}/managed-desktops`, { recursive: true });
-      yield* fs.writeFileString(
-        `${config.stateDir}/managed-desktops/${record.resourceId}.json`,
-        yield* encodeRecord(record),
-      );
-      const service = yield* Managed.ManagedDesktopEnvironments;
-      yield* service.requestDelete(record);
-      const stopped = yield* service.stop(record);
-      expect(stopped).toEqual({ ...record, state: "stopped", generation: 3 });
-      expect(f.calls.some((args) => args.includes("rm"))).toBe(false);
-      expect(f.calls.at(-1)).toEqual(["stop", record.containerId]);
-      expect((yield* service.list())[0]).toEqual({
-        ...stopped,
-        containerState: "stopped",
-        linkStatus: "unlinked",
-      });
-    }).pipe(Effect.provide([f.layer, Config.layerTest(process.cwd(), f.dir)]));
-  }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+it.effect(
+  "stop while disabled preserves home, child identity and container while invalidating deletion",
+  () =>
+    Effect.gen(function* () {
+      const f = yield* fixture(false, "", true);
+      yield* Effect.gen(function* () {
+        const config = yield* Config.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        const record: ManagedDesktopRecord = {
+          resourceId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+          ownerEnvironmentId: owner,
+          generation: 2,
+          containerId: "a".repeat(64),
+          volumeName: "managed-volume",
+          childEnvironmentId: "child",
+          image: "image",
+          imageDigest: "sha256:digest",
+          state: "running",
+          pendingDelete: null,
+        };
+        yield* fs.makeDirectory(`${config.stateDir}/managed-desktops`, { recursive: true });
+        yield* fs.writeFileString(
+          `${config.stateDir}/managed-desktops/${record.resourceId}.json`,
+          yield* encodeRecord(record),
+        );
+        const service = yield* Managed.ManagedDesktopEnvironments;
+        yield* service.requestDelete(record);
+        const stopped = yield* service.stop(record);
+        expect(stopped).toEqual({ ...record, state: "stopped", generation: 3 });
+        expect(f.calls.some((args) => args.includes("rm"))).toBe(false);
+        expect(f.calls.at(-1)).toEqual(["stop", record.containerId]);
+        expect((yield* service.list())[0]).toEqual({
+          ...stopped,
+          containerState: "stopped",
+          linkStatus: "unlinked",
+        });
+      }).pipe(Effect.provide([f.layer, Config.layerTest(process.cwd(), f.dir)]));
+    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
 
 it.effect.each([

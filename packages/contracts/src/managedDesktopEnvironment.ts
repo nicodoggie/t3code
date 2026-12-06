@@ -37,6 +37,7 @@ export const ManagedDesktopSnapshot = Schema.Struct({
   ...ManagedDesktopRecord.fields,
   containerState: Schema.Literals(["running", "stopped", "missing", "unknown"]),
   linkStatus: Schema.Union([PeerLinkStatus, Schema.Literals(["unlinked", "unknown"])]),
+  linkLabel: Schema.optionalKey(Schema.String),
 });
 export type ManagedDesktopSnapshot = typeof ManagedDesktopSnapshot.Type;
 export type ManagedDesktopRecord = typeof ManagedDesktopRecord.Type;

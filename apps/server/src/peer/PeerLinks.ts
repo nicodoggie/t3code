@@ -113,6 +113,9 @@ export class PeerLinks extends Context.Service<
       input: PeerLinkCreateInput,
     ) => Effect.Effect<{ readonly link: PeerLink; readonly alreadyLinked: boolean }, PeerLinkError>;
     readonly list: Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
+    readonly listFor: (
+      environmentIds: ReadonlySet<EnvironmentId>,
+    ) => Effect.Effect<ReadonlyArray<PeerLinkSummary>, PeerLinkError>;
     /** The unexpired links' names, from what is stored, without asking any peer. */
     readonly names: Effect.Effect<ReadonlyArray<PeerLinkName>, PeerLinkError>;
     /** The stored link, without asking the peer whether it answers. */
@@ -646,8 +649,15 @@ const make = Effect.gen(function* () {
     return { ...(yield* withLabel(link, answered.value.label)), status: "reachable" };
   });
 
-  const list: PeerLinks["Service"]["list"] = Effect.gen(function* () {
-    const links = yield* Effect.forEach(yield* readRows, toLink);
+  const list = Effect.fn("PeerLinks.list")(function* (environmentIds?: ReadonlySet<EnvironmentId>) {
+    if (environmentIds?.size === 0) return [];
+    const rows = yield* readRows;
+    const links = yield* Effect.forEach(
+      environmentIds === undefined
+        ? rows
+        : rows.filter((row) => environmentIds.has(EnvironmentId.make(row.environment_id))),
+      toLink,
+    );
     const now = yield* DateTime.now;
     return yield* Effect.forEach(links, (link) => statusOf(link, now), {
       concurrency: "unbounded",
@@ -824,7 +834,8 @@ const make = Effect.gen(function* () {
     enabled,
     link,
     linkUnlessLinked,
-    list,
+    list: list(),
+    listFor: list,
     names,
     get,
     unlink,

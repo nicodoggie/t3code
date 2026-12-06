@@ -1460,7 +1460,6 @@ const layerWorktreeToolkitRegistration = toolkitRegistration(
 const layerDesktopToolkitRegistration = Layer.unwrap(
   Effect.map(HostProcess.Environment, (env) =>
     env.T3CODE_POC_DESKTOP_ENABLED === "1" ||
-    env.T3CODE_CONTAINER_DESKTOP_ENABLED === "1" ||
     (env.T3CODE_POC_DESKTOP_DRIVER && env.T3CODE_POC_DESKTOP_SOCKET)
       ? Layer.mergeAll(
           toolkitRegistration(DesktopStandardToolkit, DesktopHandlers.layerStandard),
