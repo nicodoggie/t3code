@@ -28,7 +28,7 @@ export function EnvironmentDesktopDialog() {
       }}
     >
       <DialogPopup size="wide">
-        <DialogTitle>{gt("Desktop")}</DialogTitle>
+        <DialogTitle>{gt`Desktop`}</DialogTitle>
         {target ? (
           <div className="flex h-[70dvh] min-h-0 flex-col">
             <EnvironmentDesktop key={`${target.environmentId}:${target.linkedId}`} {...target} />
@@ -87,8 +87,8 @@ export function EnvironmentDesktop({
             </Button>
             {onFloat ? (
               <Button
-                aria-label={gt("Float preview over chat")}
-                title={gt("Float preview over chat")}
+                aria-label={gt`Float preview over chat`}
+                title={gt`Float preview over chat`}
                 size="icon"
                 variant="outline"
                 onClick={onFloat}

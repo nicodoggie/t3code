@@ -60,9 +60,9 @@ export function ManagedDesktopSettings({
     try {
       const result = await action();
       if (result._tag === "Failure")
-        setError(gt("Managed desktop operation failed. Refresh and try again."));
+        setError(gt`Managed desktop operation failed. Refresh and try again.`);
     } catch {
-      setError(gt("Managed desktop operation failed. Refresh and try again."));
+      setError(gt`Managed desktop operation failed. Refresh and try again.`);
     }
     setPending(false);
     refreshLinks();
@@ -76,14 +76,12 @@ export function ManagedDesktopSettings({
     return null;
   }
   return (
-    <SettingsSection title={gt("Managed desktops")}>
+    <SettingsSection title={gt`Managed desktops`}>
       <div className="flex flex-col gap-3 p-4">
         {enabled ? (
           <>
             <p>
-              {gt(
-                "Create and manage desktops on this Linux Docker host. Custom images must support the T3 desktop runtime.",
-              )}
+              {gt`Create and manage desktops on this Linux Docker host. Custom images must support the T3 desktop runtime.`}
             </p>
             <ManagedDesktopForm
               key={environmentId}
@@ -93,7 +91,7 @@ export function ManagedDesktopSettings({
               pending={pending}
               onSubmit={(input) => run(() => create({ environmentId, input }))}
             />
-            <p>{availability.data?.reason ?? availability.error ?? gt("Loading prerequisites…")}</p>
+            <p>{availability.data?.reason ?? availability.error ?? gt`Loading prerequisites…`}</p>
           </>
         ) : null}
         <p>{error ?? resources.error}</p>
@@ -105,7 +103,7 @@ export function ManagedDesktopSettings({
               availability.refresh();
             }}
           >
-            {gt("Refresh")}
+            {gt`Refresh`}
           </Button>
         </div>
         {resources.data
@@ -118,7 +116,7 @@ export function ManagedDesktopSettings({
               {!enabled ? null : renamingId === record.resourceId ? (
                 <div className="flex flex-wrap gap-2">
                   <Input
-                    aria-label={gt("Desktop name")}
+                    aria-label={gt`Desktop name`}
                     value={name}
                     maxLength={64}
                     disabled={pending}
@@ -137,10 +135,10 @@ export function ManagedDesktopSettings({
                       })
                     }
                   >
-                    {gt("Save name")}
+                    {gt`Save name`}
                   </Button>
                   <Button variant="outline" disabled={pending} onClick={() => setRenamingId(null)}>
-                    {gt("Cancel")}
+                    {gt`Cancel`}
                   </Button>
                 </div>
               ) : (
@@ -152,7 +150,7 @@ export function ManagedDesktopSettings({
                     setRenamingId(record.resourceId);
                   }}
                 >
-                  {gt("Rename desktop")}
+                  {gt`Rename desktop`}
                 </Button>
               )}
               <p className="break-all font-mono text-xs text-muted-foreground">
@@ -160,9 +158,7 @@ export function ManagedDesktopSettings({
               </p>
               {enabled && record.state === "retained" ? (
                 <p>
-                  {gt(
-                    "Home data is retained. Start restores the desktop, or request removal to delete the data.",
-                  )}
+                  {gt`Home data is retained. Start restores the desktop, or request removal to delete the data.`}
                 </p>
               ) : null}
               {enabled ? (
@@ -175,15 +171,11 @@ export function ManagedDesktopSettings({
                     )
                   }
                 >
-                  {gt("Open desktop")}
+                  {gt`Open desktop`}
                 </Button>
               ) : null}
               <p>
-                {gt("Lifecycle: {state}; container: {container}; link: {link}", {
-                  state: record.state,
-                  container: record.containerState,
-                  link: record.linkStatus,
-                })}
+                {gt`Lifecycle: ${{ state: record.state }}; container: ${{ container: record.containerState }}; link: ${{ link: record.linkStatus }}`}
               </p>
               <div className="flex flex-wrap gap-2">
                 {enabled ? (
@@ -200,7 +192,7 @@ export function ManagedDesktopSettings({
                       );
                     }}
                   >
-                    {gt("Start desktop")}
+                    {gt`Start desktop`}
                   </Button>
                 ) : null}
                 <Button
@@ -211,7 +203,7 @@ export function ManagedDesktopSettings({
                     );
                   }}
                 >
-                  {gt("Stop desktop")}
+                  {gt`Stop desktop`}
                 </Button>
                 {enabled ? (
                   <Button
@@ -221,9 +213,7 @@ export function ManagedDesktopSettings({
                       setEditingId(editingId === record.resourceId ? null : record.resourceId)
                     }
                   >
-                    {editingId === record.resourceId
-                      ? gt("Cancel editing")
-                      : gt("Edit and recreate…")}
+                    {editingId === record.resourceId ? gt`Cancel editing` : gt`Edit and recreate…`}
                   </Button>
                 ) : null}
                 {record.pendingDelete ? (
@@ -236,15 +226,13 @@ export function ManagedDesktopSettings({
                         );
                       }}
                     >
-                      {gt("Cancel removal")}
+                      {gt`Cancel removal`}
                     </Button>
                     <Button
                       disabled={pending}
                       onClick={() => {
                         void confirm(
-                          gt(
-                            "Remove and retain home data? This removes the managed desktop and its link.",
-                          ),
+                          gt`Remove and retain home data? This removes the managed desktop and its link.`,
                           () => {
                             void run(() =>
                               confirmDelete({
@@ -260,15 +248,13 @@ export function ManagedDesktopSettings({
                         );
                       }}
                     >
-                      {gt("Remove and retain home data")}
+                      {gt`Remove and retain home data`}
                     </Button>
                     <Button
                       disabled={pending}
                       onClick={() => {
                         void confirm(
-                          gt(
-                            "Remove and delete home data? This removes the managed desktop and its link.",
-                          ),
+                          gt`Remove and delete home data? This removes the managed desktop and its link.`,
                           () => {
                             void run(() =>
                               confirmDelete({
@@ -284,7 +270,7 @@ export function ManagedDesktopSettings({
                         );
                       }}
                     >
-                      {gt("Remove and delete home data")}
+                      {gt`Remove and delete home data`}
                     </Button>
                   </>
                 ) : (
@@ -296,7 +282,7 @@ export function ManagedDesktopSettings({
                       );
                     }}
                   >
-                    {gt("Request removal")}
+                    {gt`Request removal`}
                   </Button>
                 )}
               </div>

@@ -44,10 +44,10 @@ export function AddDesktopContainerPanel({
   return (
     <View className="gap-4">
       <AppText className="text-sm text-foreground-muted">
-        {gt("Create a desktop container on a Linux host. T3 Code links it automatically.")}
+        {gt`Create a desktop container on a Linux host. T3 Code links it automatically.`}
       </AppText>
       {hosts.length > 0 ? (
-        <SettingsSection title={gt("Machine")}>
+        <SettingsSection title={gt`Machine`}>
           {hosts.map(({ environmentId, label }, index) => (
             <ListChoiceRow
               key={environmentId}
@@ -61,7 +61,7 @@ export function AddDesktopContainerPanel({
         </SettingsSection>
       ) : (
         <AppText className="text-sm text-foreground-muted">
-          {gt("No Linux hosts are connected.")}
+          {gt`No Linux hosts are connected.`}
         </AppText>
       )}
       {host ? (
@@ -75,9 +75,7 @@ export function AddDesktopContainerPanel({
       ) : null}
       {host && failedHost === host.environmentId ? (
         <AppText accessibilityLiveRegion="polite" className="text-sm text-danger-foreground">
-          {gt(
-            "Could not create the desktop container. Check Managed desktops on this host before trying again.",
-          )}
+          {gt`Could not create the desktop container. Check Managed desktops on this host before trying again.`}
         </AppText>
       ) : null}
     </View>

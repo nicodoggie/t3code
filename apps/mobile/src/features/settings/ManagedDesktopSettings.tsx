@@ -55,9 +55,9 @@ export function ManagedDesktopSettings({
     try {
       const result = await action();
       if (result._tag === "Failure")
-        setError(gt("Managed desktop operation failed. Refresh and try again."));
+        setError(gt`Managed desktop operation failed. Refresh and try again.`);
     } catch {
-      setError(gt("Managed desktop operation failed. Refresh and try again."));
+      setError(gt`Managed desktop operation failed. Refresh and try again.`);
     }
     setPending(false);
     refreshLinks();
@@ -65,31 +65,29 @@ export function ManagedDesktopSettings({
     availability.refresh();
   }
   function confirm(message: string, action: () => void) {
-    Alert.alert(gt("Managed desktops"), message, [
-      { text: gt("Cancel"), style: "cancel" },
-      { text: gt("Confirm"), style: "destructive", onPress: action },
+    Alert.alert(gt`Managed desktops`, message, [
+      { text: gt`Cancel`, style: "cancel" },
+      { text: gt`Confirm`, style: "destructive", onPress: action },
     ]);
   }
   if (!allowed || (!enabled && !resources.data?.some((record) => record.state !== "deleted"))) {
     return null;
   }
   return (
-    <SettingsSection title={gt("Managed desktops")}>
+    <SettingsSection title={gt`Managed desktops`}>
       {enabled ? (
         <>
           <AppText>
-            {gt(
-              "Create or edit a named desktop on this Linux Docker host. Custom images must support T3 Code desktops.",
-            )}
+            {gt`Create or edit a named desktop on this Linux Docker host. Custom images must support T3 Code desktops.`}
           </AppText>
           <AppText>
-            {availability.data?.reason ?? availability.error ?? gt("Loading prerequisites…")}
+            {availability.data?.reason ?? availability.error ?? gt`Loading prerequisites…`}
           </AppText>
         </>
       ) : null}
       <AppText>{error ?? resources.error}</AppText>
       <ListActionRow
-        label={gt("Refresh")}
+        label={gt`Refresh`}
         disabled={pending}
         onPress={() => {
           resources.refresh();
@@ -98,7 +96,7 @@ export function ManagedDesktopSettings({
       />
       {enabled ? (
         <ListActionRow
-          label={gt("Create desktop")}
+          label={gt`Create desktop`}
           disabled={pending || !canProvision}
           onPress={() => setForm("create")}
         />
@@ -138,14 +136,12 @@ export function ManagedDesktopSettings({
             ) : null}
             {enabled && record.state === "retained" ? (
               <AppText>
-                {gt(
-                  "Home data is retained. Start restores the desktop, or request removal to delete the data.",
-                )}
+                {gt`Home data is retained. Start restores the desktop, or request removal to delete the data.`}
               </AppText>
             ) : null}
             {enabled ? (
               <ListActionRow
-                label={gt("Open desktop")}
+                label={gt`Open desktop`}
                 disabled={pending || record.containerState !== "running"}
                 onPress={() =>
                   navigation.navigate("EnvironmentDesktop", {
@@ -156,15 +152,11 @@ export function ManagedDesktopSettings({
               />
             ) : null}
             <AppText>
-              {gt("Lifecycle: {state}; container: {container}; link: {link}", {
-                state: record.state,
-                container: record.containerState,
-                link: record.linkStatus,
-              })}
+              {gt`Lifecycle: ${{ state: record.state }}; container: ${{ container: record.containerState }}; link: ${{ link: record.linkStatus }}`}
             </AppText>
             {enabled ? (
               <ListActionRow
-                label={gt("Start desktop")}
+                label={gt`Start desktop`}
                 disabled={
                   pending ||
                   !canProvision ||
@@ -179,7 +171,7 @@ export function ManagedDesktopSettings({
               />
             ) : null}
             <ListActionRow
-              label={gt("Stop desktop")}
+              label={gt`Stop desktop`}
               disabled={pending || record.containerState !== "running"}
               onPress={() => {
                 void run(() => stop({ environmentId, input: { resourceId: record.resourceId } }));
@@ -187,7 +179,7 @@ export function ManagedDesktopSettings({
             />
             {enabled ? (
               <ListActionRow
-                label={gt("Edit and recreate desktop")}
+                label={gt`Edit and recreate desktop`}
                 disabled={pending || record.state === "deleting"}
                 onPress={() => setForm(record.resourceId)}
               />
@@ -219,7 +211,7 @@ export function ManagedDesktopSettings({
             {record.pendingDelete ? (
               <>
                 <ListActionRow
-                  label={gt("Cancel removal")}
+                  label={gt`Cancel removal`}
                   disabled={pending}
                   onPress={() => {
                     void run(() =>
@@ -228,13 +220,11 @@ export function ManagedDesktopSettings({
                   }}
                 />
                 <ListActionRow
-                  label={gt("Remove and retain home data")}
+                  label={gt`Remove and retain home data`}
                   disabled={pending}
                   onPress={() => {
                     void confirm(
-                      gt(
-                        "Remove and retain home data? This removes the managed desktop and its link.",
-                      ),
+                      gt`Remove and retain home data? This removes the managed desktop and its link.`,
                       () => {
                         void run(() =>
                           confirmDelete({
@@ -251,13 +241,11 @@ export function ManagedDesktopSettings({
                   }}
                 />
                 <ListActionRow
-                  label={gt("Remove and delete home data")}
+                  label={gt`Remove and delete home data`}
                   disabled={pending}
                   onPress={() => {
                     void confirm(
-                      gt(
-                        "Remove and delete home data? This removes the managed desktop and its link.",
-                      ),
+                      gt`Remove and delete home data? This removes the managed desktop and its link.`,
                       () => {
                         void run(() =>
                           confirmDelete({
@@ -276,7 +264,7 @@ export function ManagedDesktopSettings({
               </>
             ) : (
               <ListActionRow
-                label={gt("Request removal")}
+                label={gt`Request removal`}
                 disabled={pending}
                 onPress={() => {
                   void run(() =>

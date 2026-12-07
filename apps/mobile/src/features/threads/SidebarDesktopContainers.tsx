@@ -31,13 +31,13 @@ export function SidebarDesktopContainers() {
 
   return (
     <View className="my-2">
-      <ListSection title={gt("Linked Desktop Containers")}>
+      <ListSection title={gt`Linked Desktop Containers`}>
         {containers.map(({ environmentId, linkedId, label, canOpen }) => {
-          const name = label || gt("Desktop Container {id}", { id: linkedId.slice(0, 8) });
+          const name = label || gt`Desktop Container ${{ id: linkedId.slice(0, 8) }}`;
           const hostLabel = hosts.find((host) => host.environmentId === environmentId)?.label;
           const via =
             hostLabel && hosts.length > 1
-              ? gt("{desktop} via {host}", { desktop: name, host: hostLabel })
+              ? gt`${{ desktop: name }} via ${{ host: hostLabel }}`
               : name;
           return (
             <ListActionRow

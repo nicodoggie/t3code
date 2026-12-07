@@ -36,24 +36,22 @@ function HostPathPicker({
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <p className="break-all text-sm">
-        {gt("Host directory: {directory}", {
-          directory: result.data?.directory ?? directory ?? "…",
-        })}
+        {gt`Host directory: ${{ directory: result.data?.directory ?? directory ?? "…" }}`}
       </p>
       <div className="flex gap-2">
         <Input
-          aria-label={gt("Host directory path")}
+          aria-label={gt`Host directory path`}
           value={path}
           onChange={(event) => setPath(event.target.value)}
         />
         <Button variant="outline" onClick={() => setDirectory(path)}>
-          {gt("Go")}
+          {gt`Go`}
         </Button>
         <Button variant="outline" onClick={onClose}>
-          {gt("Close")}
+          {gt`Close`}
         </Button>
       </div>
-      <p role="status">{result.error ?? (result.isPending ? gt("Loading…") : null)}</p>
+      <p role="status">{result.error ?? (result.isPending ? gt`Loading…` : null)}</p>
       {result.data ? (
         <>
           <div className="flex gap-2">
@@ -62,11 +60,11 @@ function HostPathPicker({
               disabled={!result.data.parent}
               onClick={() => setDirectory(result.data!.parent!)}
             >
-              {gt("Parent directory")}
+              {gt`Parent directory`}
             </Button>
             {directoryOnly ? (
               <Button onClick={() => onSelect(result.data!.directory)}>
-                {gt("Select this directory")}
+                {gt`Select this directory`}
               </Button>
             ) : null}
           </div>
@@ -81,9 +79,7 @@ function HostPathPicker({
                       entry.kind === "directory" ? setDirectory(entry.path) : onSelect(entry.path)
                     }
                   >
-                    {entry.kind === "directory"
-                      ? gt("Folder: {name}", { name: entry.name })
-                      : entry.name}
+                    {entry.kind === "directory" ? gt`Folder: ${{ name: entry.name }}` : entry.name}
                   </Button>
                 </div>
               ))}
@@ -159,14 +155,8 @@ export function ManagedDesktopForm({
     const selected = customized ? value : undefined;
     if (editing || selected) {
       const message = editing
-        ? gt(
-            "Recreate this desktop on {host}? Running processes will be interrupted and unsaved GUI changes lost. Home data is retained. Requested configuration:\n{configuration}",
-            { host: hostLabel, configuration: desktopPermissionSummary(value) },
-          )
-        : gt(
-            "Create a desktop on {host} with this image and host access? Only approve paths and permissions you trust.\n{configuration}",
-            { host: hostLabel, configuration: desktopPermissionSummary(value) },
-          );
+        ? gt`Recreate this desktop on ${{ host: hostLabel }}? Running processes will be interrupted and unsaved GUI changes lost. Home data is retained. Requested configuration:\n${{ configuration: desktopPermissionSummary(value) }}`
+        : gt`Create a desktop on ${{ host: hostLabel }} with this image and host access? Only approve paths and permissions you trust.\n${{ configuration: desktopPermissionSummary(value) }}`;
       if (!(await requestConfirmDialog(message, { variant: editing ? "destructive" : "default" })))
         return;
     }
@@ -177,22 +167,22 @@ export function ManagedDesktopForm({
   }
   return (
     <fieldset disabled={pending} className="min-w-0 space-y-4">
-      <p className="text-sm">{gt("Selected host: {host}", { host: hostLabel })}</p>
+      <p className="text-sm">{gt`Selected host: ${{ host: hostLabel }}`}</p>
       {!editing ? (
         <label className="block space-y-1 text-sm">
-          {gt("Desktop name (optional)")}
+          {gt`Desktop name (optional)`}
           <Input value={name} maxLength={64} onChange={(event) => setName(event.target.value)} />
         </label>
       ) : null}
       {customAllowed ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {options.error ?? (options.isPending ? gt("Loading desktop options…") : null)}
+          {options.error ?? (options.isPending ? gt`Loading desktop options…` : null)}
         </p>
       ) : null}
       {mayCustomize ? (
         <>
           <div className="space-y-1">
-            <p className="text-sm">{gt("Image source")}</p>
+            <p className="text-sm">{gt`Image source`}</p>
             <Select
               value={source.kind}
               onValueChange={(kind) => {
@@ -203,14 +193,14 @@ export function ManagedDesktopForm({
                   change({ ...configuration, source: { kind, path: "", context: "" } });
               }}
             >
-              <SelectTrigger aria-label={gt("Image source")}>
+              <SelectTrigger aria-label={gt`Image source`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectPopup>
-                <SelectItem value="default">{gt("Default image")}</SelectItem>
-                <SelectItem value="local">{gt("Installed image")}</SelectItem>
-                <SelectItem value="registry">{gt("Public registry reference")}</SelectItem>
-                <SelectItem value="dockerfile">{gt("Host Dockerfile")}</SelectItem>
+                <SelectItem value="default">{gt`Default image`}</SelectItem>
+                <SelectItem value="local">{gt`Installed image`}</SelectItem>
+                <SelectItem value="registry">{gt`Public registry reference`}</SelectItem>
+                <SelectItem value="dockerfile">{gt`Host Dockerfile`}</SelectItem>
               </SelectPopup>
             </Select>
           </div>
@@ -221,8 +211,8 @@ export function ManagedDesktopForm({
                 if (reference) change({ ...configuration, source: { kind: "local", reference } });
               }}
             >
-              <SelectTrigger aria-label={gt("Installed image")}>
-                <SelectValue placeholder={gt("Choose an installed image")} />
+              <SelectTrigger aria-label={gt`Installed image`}>
+                <SelectValue placeholder={gt`Choose an installed image`} />
               </SelectTrigger>
               <SelectPopup>
                 {options.data?.localImages.map((reference) => (
@@ -235,7 +225,7 @@ export function ManagedDesktopForm({
           ) : null}
           {source.kind === "registry" ? (
             <label className="block space-y-1 text-sm">
-              {gt("Public image reference")}
+              {gt`Public image reference`}
               <Input
                 value={source.reference}
                 onChange={(event) =>
@@ -247,7 +237,7 @@ export function ManagedDesktopForm({
           {source.kind === "dockerfile" ? (
             <div className="space-y-2">
               <label className="block space-y-1 text-sm">
-                {gt("Dockerfile on selected host")}
+                {gt`Dockerfile on selected host`}
                 <Input
                   value={source.path}
                   onChange={(event) =>
@@ -256,10 +246,10 @@ export function ManagedDesktopForm({
                 />
               </label>
               <Button variant="outline" onClick={() => setPicker("dockerfile")}>
-                {gt("Browse Dockerfile")}
+                {gt`Browse Dockerfile`}
               </Button>
               <label className="block space-y-1 text-sm">
-                {gt("Build context on selected host")}
+                {gt`Build context on selected host`}
                 <Input
                   value={source.context}
                   onChange={(event) =>
@@ -268,12 +258,10 @@ export function ManagedDesktopForm({
                 />
               </label>
               <p className="text-xs text-muted-foreground">
-                {gt(
-                  "Docker can read files within this context during the build. Select it explicitly.",
-                )}
+                {gt`Docker can read files within this context during the build. Select it explicitly.`}
               </p>
               <Button variant="outline" onClick={() => setPicker("context")}>
-                {gt("Browse build context")}
+                {gt`Browse build context`}
               </Button>
               {picker ? (
                 <HostPathPicker
@@ -293,18 +281,16 @@ export function ManagedDesktopForm({
           ) : null}
           <details className="space-y-3">
             <summary className="cursor-pointer text-sm font-medium">
-              {gt("Advanced host access")}
+              {gt`Advanced host access`}
             </summary>
             <p className="text-xs text-muted-foreground">
-              {gt(
-                "Paths belong to the selected host, not this browser. Devices are exact paths; no wildcard or privileged mode.",
-              )}
+              {gt`Paths belong to the selected host, not this browser. Devices are exact paths; no wildcard or privileged mode.`}
             </p>
             {configuration.mounts.map((mount, index) => (
               <div key={mountKeys[index]} className="space-y-2 rounded-lg border p-3">
                 <Input
-                  aria-label={gt("Host bind source")}
-                  placeholder={gt("Absolute host source path")}
+                  aria-label={gt`Host bind source`}
+                  placeholder={gt`Absolute host source path`}
                   value={mount.source}
                   onChange={(event) =>
                     change({
@@ -316,8 +302,8 @@ export function ManagedDesktopForm({
                   }
                 />
                 <Input
-                  aria-label={gt("Container bind target")}
-                  placeholder={gt("Absolute container target path")}
+                  aria-label={gt`Container bind target`}
+                  placeholder={gt`Absolute container target path`}
                   value={mount.target}
                   onChange={(event) =>
                     change({
@@ -340,7 +326,7 @@ export function ManagedDesktopForm({
                       })
                     }
                   />
-                  {gt("Read-only")}
+                  {gt`Read-only`}
                 </label>
                 <Button
                   variant="outline"
@@ -352,7 +338,7 @@ export function ManagedDesktopForm({
                     });
                   }}
                 >
-                  {gt("Remove bind mount")}
+                  {gt`Remove bind mount`}
                 </Button>
               </div>
             ))}
@@ -368,13 +354,13 @@ export function ManagedDesktopForm({
                 });
               }}
             >
-              {gt("Add bind mount")}
+              {gt`Add bind mount`}
             </Button>
             {configuration.devices.map((device, index) => (
               <div key={deviceKeys[index]} className="space-y-2 rounded-lg border p-3">
                 <Input
-                  aria-label={gt("Host device source")}
-                  placeholder={gt("Exact host device path")}
+                  aria-label={gt`Host device source`}
+                  placeholder={gt`Exact host device path`}
                   value={device.source}
                   onChange={(event) =>
                     change({
@@ -386,8 +372,8 @@ export function ManagedDesktopForm({
                   }
                 />
                 <Input
-                  aria-label={gt("Container device target")}
-                  placeholder={gt("Exact container device path")}
+                  aria-label={gt`Container device target`}
+                  placeholder={gt`Exact container device path`}
                   value={device.target}
                   onChange={(event) =>
                     change({
@@ -422,7 +408,7 @@ export function ManagedDesktopForm({
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  {gt("r = read; w = write; m = create device nodes")}
+                  {gt`r = read; w = write; m = create device nodes`}
                 </p>
                 <Button
                   variant="outline"
@@ -434,7 +420,7 @@ export function ManagedDesktopForm({
                     });
                   }}
                 >
-                  {gt("Remove device")}
+                  {gt`Remove device`}
                 </Button>
               </div>
             ))}
@@ -450,10 +436,10 @@ export function ManagedDesktopForm({
                 });
               }}
             >
-              {gt("Add device")}
+              {gt`Add device`}
             </Button>
             <label className="block space-y-1 text-sm">
-              {gt("Supplementary numeric groups (comma separated)")}
+              {gt`Supplementary numeric groups (comma separated)`}
               <Input
                 value={groups}
                 onChange={(event) => {
@@ -462,7 +448,7 @@ export function ManagedDesktopForm({
                 }}
               />
             </label>
-            <p className="text-sm">{gt("Allowed capabilities")}</p>
+            <p className="text-sm">{gt`Allowed capabilities`}</p>
             {options.data?.capabilities.map((capability) => (
               <label key={capability} className="flex items-center gap-2 text-sm">
                 <Checkbox
@@ -484,15 +470,13 @@ export function ManagedDesktopForm({
       ) : null}
       {!value ? (
         <p role="alert" className="text-sm text-destructive">
-          {gt(
-            "Complete all paths, select device permissions, and enter numeric group IDs from 1 to 4294967294.",
-          )}
+          {gt`Complete all paths, select device permissions, and enter numeric group IDs from 1 to 4294967294.`}
         </p>
       ) : null}
       <p role="status" className="text-sm text-muted-foreground">
         {availability.error ??
           (availability.isPending
-            ? gt("Loading prerequisites…")
+            ? gt`Loading prerequisites…`
             : availability.data && availability.data.reason !== "ready"
               ? messages(desktopContainerUnavailable[availability.data.reason])
               : null)}
@@ -506,13 +490,13 @@ export function ManagedDesktopForm({
             options.refresh();
           }}
         >
-          {gt("Refresh")}
+          {gt`Refresh`}
         </Button>
         <Button
           disabled={pending || !canSubmit || (!editing && name.trim().length > 64)}
           onClick={() => void submit()}
         >
-          {pending ? gt("Working…") : editing ? gt("Recreate desktop…") : gt("Create desktop")}
+          {pending ? gt`Working…` : editing ? gt`Recreate desktop…` : gt`Create desktop`}
         </Button>
       </div>
     </fieldset>

@@ -66,32 +66,29 @@ function HostPathPicker({
     desktops.browse({ environmentId, input: directory ? { directory } : {} }),
   );
   return (
-    <SettingsSection title={gt("Files on {host}", { host: hostLabel })}>
+    <SettingsSection title={gt`Files on ${{ host: hostLabel }}`}>
       <Field
-        label={gt("Host directory")}
+        label={gt`Host directory`}
         value={path}
         onChange={setPath}
         disabled={query.isPending}
       />
       <Button
-        label={gt("Go to directory")}
+        label={gt`Go to directory`}
         disabled={!path.trim() || query.isPending}
         onPress={() => setDirectory(path.trim())}
       />
       <AppText selectable>{query.data?.directory}</AppText>
-      <AppText>{query.error ?? (query.isPending ? gt("Loading…") : null)}</AppText>
-      {query.error ? <Button label={gt("Retry")} onPress={query.refresh} /> : null}
+      <AppText>{query.error ?? (query.isPending ? gt`Loading…` : null)}</AppText>
+      {query.error ? <Button label={gt`Retry`} onPress={query.refresh} /> : null}
       {query.data?.parent ? (
         <ListActionRow
-          label={gt("Parent directory")}
+          label={gt`Parent directory`}
           onPress={() => setDirectory(query.data!.parent!)}
         />
       ) : null}
       {directoryOnly && query.data ? (
-        <Button
-          label={gt("Select this directory")}
-          onPress={() => onSelect(query.data!.directory)}
-        />
+        <Button label={gt`Select this directory`} onPress={() => onSelect(query.data!.directory)} />
       ) : null}
       {query.data?.entries
         .filter((entry) => !directoryOnly || entry.kind === "directory")
@@ -99,13 +96,13 @@ function HostPathPicker({
           <ListActionRow
             key={entry.path}
             label={entry.name}
-            description={entry.kind === "directory" ? gt("Directory") : gt("File")}
+            description={entry.kind === "directory" ? gt`Directory` : gt`File`}
             onPress={() =>
               entry.kind === "directory" ? setDirectory(entry.path) : onSelect(entry.path)
             }
           />
         ))}
-      <Button label={gt("Close file picker")} tone="text" onPress={onClose} />
+      <Button label={gt`Close file picker`} tone="text" onPress={onClose} />
     </SettingsSection>
   );
 }
@@ -191,27 +188,22 @@ export function ManagedDesktopForm({
         selected.groups.length > 0 ||
         selected.capabilities.length > 0);
     if (editing || custom) {
+      const warning = editing
+        ? gt`Recreating interrupts running processes and loses unsaved GUI changes. The desktop ID and home data are retained.`
+        : gt`Only grant host access you trust. These paths and permissions belong to the selected host, not your phone.`;
       Alert.alert(
-        editing ? gt("Recreate desktop?") : gt("Confirm host access"),
-        gt("Host: {host}\n{warning}\nRequested configuration:\n{configuration}", {
-          host: hostLabel,
-          warning: editing
-            ? gt(
-                "Recreating interrupts running processes and loses unsaved GUI changes. The desktop ID and home data are retained.",
-              )
-            : gt(
-                "Only grant host access you trust. These paths and permissions belong to the selected host, not your phone.",
-              ),
+        editing ? gt`Recreate desktop?` : gt`Confirm host access`,
+        gt`Host: ${{ host: hostLabel }}\n${{ warning }}\nRequested configuration:\n${{
           configuration: JSON.stringify(
             selected ?? initialConfiguration ?? DEFAULT_MANAGED_DESKTOP_CONFIGURATION,
             null,
             2,
           ),
-        }),
+        }}`,
         [
-          { text: gt("Cancel"), style: "cancel" },
+          { text: gt`Cancel`, style: "cancel" },
           {
-            text: editing ? gt("Recreate desktop") : gt("Create desktop"),
+            text: editing ? gt`Recreate desktop` : gt`Create desktop`,
             style: "destructive",
             onPress: () => onSubmit(input),
           },
@@ -235,21 +227,21 @@ export function ManagedDesktopForm({
   }
   return (
     <View className="gap-4">
-      <AppText>{gt("Owning host: {host}", { host: hostLabel })}</AppText>
+      <AppText>{gt`Owning host: ${{ host: hostLabel }}`}</AppText>
       {!editing ? (
-        <Field label={gt("Desktop name")} value={name} onChange={setName} disabled={pending} />
+        <Field label={gt`Desktop name`} value={name} onChange={setName} disabled={pending} />
       ) : null}
       {customAllowed ? (
         <>
-          <SettingsSection title={gt("Desktop image")}>
+          <SettingsSection title={gt`Desktop image`}>
             <ListChoiceRow
-              label={gt("Compatible default")}
+              label={gt`Compatible default`}
               selected={source.kind === "default"}
               disabled={pending}
               onPress={() => setConfiguration({ ...configuration, source: { kind: "default" } })}
             />
             <ListChoiceRow
-              label={gt("Installed image on host")}
+              label={gt`Installed image on host`}
               selected={source.kind === "local"}
               disabled={pending}
               onPress={() =>
@@ -257,7 +249,7 @@ export function ManagedDesktopForm({
               }
             />
             <ListChoiceRow
-              label={gt("Public registry image")}
+              label={gt`Public registry image`}
               selected={source.kind === "registry"}
               disabled={pending}
               onPress={() =>
@@ -265,7 +257,7 @@ export function ManagedDesktopForm({
               }
             />
             <ListChoiceRow
-              label={gt("Dockerfile on host")}
+              label={gt`Dockerfile on host`}
               selected={source.kind === "dockerfile"}
               disabled={pending}
               onPress={() =>
@@ -277,7 +269,7 @@ export function ManagedDesktopForm({
             />
           </SettingsSection>
           {source.kind === "local" ? (
-            <SettingsSection title={gt("Installed images")}>
+            <SettingsSection title={gt`Installed images`}>
               {options.data?.localImages.map((reference) => (
                 <ListChoiceRow
                   key={reference}
@@ -290,14 +282,14 @@ export function ManagedDesktopForm({
                 />
               ))}
               {!options.data?.localImages.length ? (
-                <AppText>{gt("No compatible installed images.")}</AppText>
+                <AppText>{gt`No compatible installed images.`}</AppText>
               ) : null}
-              <Button label={gt("Refresh images")} disabled={pending} onPress={options.refresh} />
+              <Button label={gt`Refresh images`} disabled={pending} onPress={options.refresh} />
             </SettingsSection>
           ) : null}
           {source.kind === "registry" ? (
             <Field
-              label={gt("Public image reference (tag or digest)")}
+              label={gt`Public image reference (tag or digest)`}
               value={source.reference}
               disabled={pending}
               onChange={(reference) =>
@@ -308,7 +300,7 @@ export function ManagedDesktopForm({
           {source.kind === "dockerfile" ? (
             <>
               <Field
-                label={gt("Host Dockerfile path")}
+                label={gt`Host Dockerfile path`}
                 value={source.path}
                 disabled={pending}
                 onChange={(path) =>
@@ -316,7 +308,7 @@ export function ManagedDesktopForm({
                 }
               />
               <Button
-                label={gt("Choose Dockerfile on host")}
+                label={gt`Choose Dockerfile on host`}
                 disabled={pending}
                 onPress={() =>
                   setPicker({
@@ -327,7 +319,7 @@ export function ManagedDesktopForm({
                 }
               />
               <Field
-                label={gt("Build context on host")}
+                label={gt`Build context on host`}
                 value={source.context}
                 disabled={pending}
                 onChange={(context) =>
@@ -335,7 +327,7 @@ export function ManagedDesktopForm({
                 }
               />
               <Button
-                label={gt("Choose build context on host")}
+                label={gt`Choose build context on host`}
                 disabled={pending}
                 onPress={() =>
                   setPicker({
@@ -348,7 +340,7 @@ export function ManagedDesktopForm({
             </>
           ) : null}
           <Button
-            label={advanced ? gt("Hide advanced host access") : gt("Advanced host access")}
+            label={advanced ? gt`Hide advanced host access` : gt`Advanced host access`}
             disabled={pending}
             tone="text"
             onPress={() => setAdvanced(!advanced)}
@@ -356,14 +348,12 @@ export function ManagedDesktopForm({
           {advanced ? (
             <View className="gap-3">
               <AppText>
-                {gt(
-                  "Grant exact paths only. Device permissions do not grant groups or capabilities.",
-                )}
+                {gt`Grant exact paths only. Device permissions do not grant groups or capabilities.`}
               </AppText>
               {configuration.mounts.map((mount, index) => (
                 <View key={mountKeys[index]} className="gap-2">
                   <Field
-                    label={gt("Bind source on host")}
+                    label={gt`Bind source on host`}
                     value={mount.source}
                     disabled={pending}
                     onChange={(source) =>
@@ -376,7 +366,7 @@ export function ManagedDesktopForm({
                     }
                   />
                   <Button
-                    label={gt("Choose bind source on host")}
+                    label={gt`Choose bind source on host`}
                     disabled={pending}
                     onPress={() =>
                       setPicker({
@@ -392,7 +382,7 @@ export function ManagedDesktopForm({
                     }
                   />
                   <Field
-                    label={gt("Bind target in desktop")}
+                    label={gt`Bind target in desktop`}
                     value={mount.target}
                     disabled={pending}
                     onChange={(target) =>
@@ -405,7 +395,7 @@ export function ManagedDesktopForm({
                     }
                   />
                   <ListToggleRow
-                    label={gt("Read-only bind mount")}
+                    label={gt`Read-only bind mount`}
                     value={mount.readOnly}
                     disabled={pending}
                     onValueChange={(readOnly) =>
@@ -418,7 +408,7 @@ export function ManagedDesktopForm({
                     }
                   />
                   <Button
-                    label={gt("Remove bind mount")}
+                    label={gt`Remove bind mount`}
                     disabled={pending}
                     tone="text"
                     onPress={() => {
@@ -432,7 +422,7 @@ export function ManagedDesktopForm({
                 </View>
               ))}
               <Button
-                label={gt("Add bind mount")}
+                label={gt`Add bind mount`}
                 disabled={pending || configuration.mounts.length >= 16}
                 onPress={() => {
                   setMountKeys([...mountKeys, nextRowKey.current++]);
@@ -445,7 +435,7 @@ export function ManagedDesktopForm({
               {configuration.devices.map((device, index) => (
                 <View key={deviceKeys[index]} className="gap-2">
                   <Field
-                    label={gt("Exact host device path")}
+                    label={gt`Exact host device path`}
                     value={device.source}
                     disabled={pending}
                     onChange={(source) =>
@@ -458,7 +448,7 @@ export function ManagedDesktopForm({
                     }
                   />
                   <Field
-                    label={gt("Device target in desktop")}
+                    label={gt`Device target in desktop`}
                     value={device.target}
                     disabled={pending}
                     onChange={(target) =>
@@ -475,10 +465,10 @@ export function ManagedDesktopForm({
                       key={permission}
                       label={
                         permission === "r"
-                          ? gt("Read device (r)")
+                          ? gt`Read device (r)`
                           : permission === "w"
-                            ? gt("Write device (w)")
-                            : gt("Create device nodes (m)")
+                            ? gt`Write device (w)`
+                            : gt`Create device nodes (m)`
                       }
                       value={device.permissions.includes(permission)}
                       disabled={pending || device.permissions === permission}
@@ -501,7 +491,7 @@ export function ManagedDesktopForm({
                     />
                   ))}
                   <Button
-                    label={gt("Remove device")}
+                    label={gt`Remove device`}
                     tone="text"
                     disabled={pending}
                     onPress={() => {
@@ -515,7 +505,7 @@ export function ManagedDesktopForm({
                 </View>
               ))}
               <Button
-                label={gt("Add device mapping")}
+                label={gt`Add device mapping`}
                 disabled={pending || configuration.devices.length >= 16}
                 onPress={() => {
                   setDeviceKeys([...deviceKeys, nextRowKey.current++]);
@@ -529,17 +519,17 @@ export function ManagedDesktopForm({
                 }}
               />
               <Field
-                label={gt("Supplementary numeric groups (comma separated)")}
+                label={gt`Supplementary numeric groups (comma separated)`}
                 value={groups}
                 disabled={pending}
                 onChange={setGroups}
               />
               {parsedGroups === null ? (
                 <AppText className="text-danger-foreground">
-                  {gt("Enter up to 16 numeric group IDs from 1 to 4294967294.")}
+                  {gt`Enter up to 16 numeric group IDs from 1 to 4294967294.`}
                 </AppText>
               ) : null}
-              <SettingsSection title={gt("Allowed capabilities")}>
+              <SettingsSection title={gt`Allowed capabilities`}>
                 {options.data?.capabilities.map((capability) => (
                   <ListToggleRow
                     key={capability}
@@ -567,10 +557,8 @@ export function ManagedDesktopForm({
       ) : (
         <AppText>
           {options.isPending
-            ? gt("Loading host options…")
-            : gt(
-                "Custom configuration requires owner and process permissions. The default desktop is still available.",
-              )}
+            ? gt`Loading host options…`
+            : gt`Custom configuration requires owner and process permissions. The default desktop is still available.`}
         </AppText>
       )}
       <AppText>
@@ -581,13 +569,13 @@ export function ManagedDesktopForm({
       </AppText>
       {!availability.data?.available ? (
         <Button
-          label={gt("Refresh prerequisites")}
+          label={gt`Refresh prerequisites`}
           disabled={pending || availability.isPending}
           onPress={availability.refresh}
         />
       ) : null}
       <Button
-        label={editing ? gt("Apply and recreate desktop") : gt("Create desktop")}
+        label={editing ? gt`Apply and recreate desktop` : gt`Create desktop`}
         tone="primary"
         loading={pending}
         disabled={
@@ -600,7 +588,7 @@ export function ManagedDesktopForm({
         onPress={submit}
       />
       {onCancel ? (
-        <Button label={gt("Cancel")} tone="text" disabled={pending} onPress={onCancel} />
+        <Button label={gt`Cancel`} tone="text" disabled={pending} onPress={onCancel} />
       ) : null}
     </View>
   );
@@ -619,9 +607,9 @@ export function ManagedDesktopNameEditor({
   const [name, setName] = useState(initialName);
   return (
     <View className="gap-2">
-      <Field label={gt("Desktop name")} value={name} disabled={pending} onChange={setName} />
+      <Field label={gt`Desktop name`} value={name} disabled={pending} onChange={setName} />
       <Button
-        label={gt("Rename without restarting")}
+        label={gt`Rename without restarting`}
         disabled={pending || !name.trim() || name.trim().length > 64 || name.trim() === initialName}
         onPress={() => onRename(name.trim())}
       />

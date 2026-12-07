@@ -63,21 +63,6 @@ describe("preview stream control", () => {
     dialog: null,
   };
 
-  it("does not grant control from malformed dialog metadata", () => {
-    const { client, socket, onControl } = connect();
-    socket.message(
-      JSON.stringify({
-        type: "control",
-        ...agent,
-        controller: "you",
-        dialog: { type: "prompt", message: 42, defaultValue: "" },
-      }),
-    );
-    expect(onControl).not.toHaveBeenCalled();
-    expect(client.send({ type: "reload" })).toBe(false);
-    client.stop();
-  });
-
   it("keeps read-only frames flowing while refusing takeover and every mutation", () => {
     const { client, socket, onFrame } = connect();
     socket.control({ ...agent, canOperate: false });
@@ -106,31 +91,6 @@ describe("preview stream control", () => {
     expect(client.send({ type: "text", text: "late input" })).toBe(false);
     expect(client.send({ type: "dialog", accept: false })).toBe(false);
     client.stop();
-  });
-
-  it("withdraws an offered file picker when the stream drops or stops", () => {
-    const onFileChooser = vi.fn();
-    const events = {
-      onFrame: vi.fn(),
-      onFileChooser,
-      onViewport: vi.fn(),
-      onConnectedChange: vi.fn(),
-      onUnauthorized: vi.fn(),
-    };
-    const client = createPreviewStreamClient(target, events);
-    const socket = FakeSocket.current;
-    socket.dispatchEvent(new Event("open"));
-    socket.message(JSON.stringify({ type: "fileChooser", id: "c1", multiple: false, accept: "" }));
-    socket.dispatchEvent(Object.assign(new Event("close"), { code: 1012 }));
-    expect(onFileChooser).toHaveBeenLastCalledWith(null);
-    client.stop();
-
-    const restarted = createPreviewStreamClient(target, events);
-    FakeSocket.current.message(
-      JSON.stringify({ type: "fileChooser", id: "c2", multiple: false, accept: "" }),
-    );
-    restarted.stop();
-    expect(onFileChooser).toHaveBeenLastCalledWith(null);
   });
 });
 

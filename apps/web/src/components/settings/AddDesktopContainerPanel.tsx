@@ -52,7 +52,7 @@ export function AddDesktopContainerPanel({
       {hosts.length > 0 ? (
         <div className="space-y-1.5">
           <div id={machineLabelId} className="text-xs font-medium text-foreground">
-            {gt("Machine")}
+            {gt`Machine`}
           </div>
           {hosts.length === 1 && host ? (
             <p className="text-sm">{host.label}</p>
@@ -63,7 +63,7 @@ export function AddDesktopContainerPanel({
               onValueChange={setSelectedHost}
             >
               <SelectTrigger aria-labelledby={machineLabelId}>
-                <SelectValue placeholder={gt("Choose a machine")}>{host?.label}</SelectValue>
+                <SelectValue placeholder={gt`Choose a machine`}>{host?.label}</SelectValue>
               </SelectTrigger>
               <SelectPopup>
                 {hosts.map(({ environmentId, label }) => (
@@ -76,7 +76,7 @@ export function AddDesktopContainerPanel({
           )}
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">{gt("No Linux hosts are connected.")}</p>
+        <p className="text-sm text-muted-foreground">{gt`No Linux hosts are connected.`}</p>
       )}
       {host ? (
         <ManagedDesktopForm
@@ -91,9 +91,7 @@ export function AddDesktopContainerPanel({
       {host && failedHost === host.environmentId ? (
         <Alert variant="error">
           <AlertDescription>
-            {gt(
-              "Could not create the desktop container. Check Managed desktops on this host before trying again.",
-            )}
+            {gt`Could not create the desktop container. Check Managed desktops on this host before trying again.`}
           </AlertDescription>
         </Alert>
       ) : null}

@@ -28,20 +28,20 @@ export function EnvironmentDesktopRouteScreen({
   const value = AsyncResult.isSuccess(state) ? state.value : null;
   return (
     <View className="flex-1 bg-background">
-      <AppBar title={gt("Desktop")} onClose={() => navigation.goBack()} />
+      <AppBar title={gt`Desktop`} onClose={() => navigation.goBack()} />
       <AppText className="px-4 py-2 text-sm text-foreground-muted">
-        {gt("Human control pauses desktop automation. Releasing control keeps your desktop edits.")}
+        {gt`Human control pauses desktop automation. Releasing control keeps your desktop edits.`}
       </AppText>
       {value?.available ? (
         <>
           <View className="flex-row gap-2 px-4 py-2">
             <Button
-              label={gt("Take control")}
+              label={gt`Take control`}
               disabled={!canTake}
               onPress={() => void take({ environmentId, input })}
             />
             <Button
-              label={gt("Release control")}
+              label={gt`Release control`}
               disabled={!canRelease || !value.control.canOperate}
               onPress={() => void release({ environmentId, input })}
             />
@@ -57,10 +57,10 @@ export function EnvironmentDesktopRouteScreen({
       ) : (
         <AppText className="p-4">
           {AsyncResult.isFailure(state)
-            ? gt("Desktop unavailable. Check your connection and access.")
+            ? gt`Desktop unavailable. Check your connection and access.`
             : value
-              ? gt("This environment has no desktop available.")
-              : gt("Connecting...")}
+              ? gt`This environment has no desktop available.`
+              : gt`Connecting...`}
         </AppText>
       )}
     </View>

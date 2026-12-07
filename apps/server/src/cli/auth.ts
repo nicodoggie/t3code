@@ -139,7 +139,7 @@ const pairingCreateCommand = Command.make("create", {
           yield* Console.log(output);
         }),
       {
-        quietLogs: flags.json,
+        quietLogs: flags.json || flags.peerLink,
       },
     ),
   ),
