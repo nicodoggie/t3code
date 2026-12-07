@@ -25,7 +25,10 @@ export function useDesktopContainerHosts() {
 
 export function useLinkedDesktopContainers(enabled: boolean) {
   const hosts = usePeerLinkHosts().filter(
-    (host) => enabled && host.serverConfig?.environment.capabilities.desktopRelay,
+    (host) =>
+      enabled &&
+      isDesktopContainerHost(host) &&
+      host.serverConfig?.environment.capabilities.desktopRelay,
   );
   const writable = useEnvironmentsWithScope(hosts, AuthAccessWriteScope);
   const containers = useAtomValue(

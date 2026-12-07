@@ -3478,12 +3478,15 @@ export const layerWsRpc = (
               (unsubscribe) => Effect.sync(unsubscribe),
             ),
           ),
-        [WS_METHODS.managedDesktopAvailability]: (_input) =>
-          authorizeEffect(AuthAccessWriteScope, managedDesktops.availability()),
+        [WS_METHODS.managedDesktopAvailability]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.availability(input)),
+        [WS_METHODS.managedDesktopOptions]: (_input) => managedDesktops.options(),
+        [WS_METHODS.managedDesktopBrowse]: (input) => managedDesktops.browse(input),
+        [WS_METHODS.managedDesktopRename]: (input) => managedDesktops.rename(input),
         [WS_METHODS.managedDesktopList]: (_input) =>
           authorizeEffect(AuthAccessWriteScope, managedDesktops.list()),
-        [WS_METHODS.managedDesktopCreate]: (_input) =>
-          authorizeEffect(AuthAccessWriteScope, managedDesktops.create()),
+        [WS_METHODS.managedDesktopCreate]: (input) =>
+          authorizeEffect(AuthAccessWriteScope, managedDesktops.create(input)),
         [WS_METHODS.managedDesktopStart]: (input) =>
           authorizeEffect(AuthAccessWriteScope, managedDesktops.start(input)),
         [WS_METHODS.managedDesktopStop]: (input) =>

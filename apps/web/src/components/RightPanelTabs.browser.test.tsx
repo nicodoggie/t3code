@@ -256,6 +256,30 @@ describe("right panel thumb buttons", () => {
 });
 
 describe("linked desktop launcher", () => {
+  it("refreshes the title of an already open desktop without changing its surface", async () => {
+    const desktop = {
+      id: "desktop:host:child",
+      kind: "desktop",
+      environmentId: EnvironmentId.make("host"),
+      linkedId: EnvironmentId.make("child"),
+      label: "Before rename",
+    } satisfies RightPanelSurface;
+    const props = panel(desktop).props as RightPanelTabsProps;
+    const named = (title: string) => (
+      <RightPanelTabs
+        {...props}
+        surfaces={[desktop]}
+        desktopChoices={[{ id: desktop.id, title, available: true, onOpen: vi.fn() }]}
+      />
+    );
+    await using screen = await render(named(desktop.label));
+    const titleButton = screen.getByRole("button", { name: desktop.label, exact: true }).element();
+    await screen.rerender(named("After rename"));
+    expect(screen.getByRole("button", { name: "After rename", exact: true }).element()).toBe(
+      titleButton,
+    );
+  });
+
   it.each(["empty panel", "add menu"])(
     "opens the default or a named desktop from the %s",
     async (picker) => {

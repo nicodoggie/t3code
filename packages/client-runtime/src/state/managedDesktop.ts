@@ -25,7 +25,8 @@ export const desktopContainerUnavailable = {
 export function isDesktopContainerHost(environment: EnvironmentPresentation): boolean {
   return (
     environment.connection.phase === "connected" &&
-    environment.serverConfig?.environment.capabilities.containerizedDesktops === true
+    environment.serverConfig?.environment.capabilities.containerizedDesktops === true &&
+    environment.serverConfig.settings.containerizedDesktopsEnabled === true
   );
 }
 
@@ -57,7 +58,9 @@ export function linkedDesktopContainers(
         environmentId,
         linkedId: EnvironmentId.make(record.childEnvironmentId),
         // Docker's default hostname is the container ID prefix, not a reusable name.
-        label: record.linkLabel === record.containerId?.slice(0, 12) ? undefined : record.linkLabel,
+        label:
+          record.name ??
+          (record.linkLabel === record.containerId?.slice(0, 12) ? undefined : record.linkLabel),
         canOpen: record.containerState === "running" && record.linkStatus !== "expired",
       },
     ];
@@ -95,6 +98,22 @@ export function createManagedDesktopEnvironmentAtoms<R, E>(
         }),
     }),
     list,
+    options: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:managed-desktop:options",
+      tag: WS_METHODS.managedDesktopOptions,
+    }),
+    browse: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:managed-desktop:browse",
+      tag: WS_METHODS.managedDesktopBrowse,
+    }),
+    rename: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:managed-desktop:rename",
+      tag: WS_METHODS.managedDesktopRename,
+      onSuccess: ({ environmentId }, registry) =>
+        Effect.sync(() => registry.refresh(list({ environmentId, input: {} }))).pipe(
+          Effect.andThen(refreshLinks(registry, environmentId)),
+        ),
+    }),
     linkedContainers: (hosts: ReadonlyArray<EnvironmentId>) => linkedContainers(hosts.join("\n")),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:managed-desktop:create",

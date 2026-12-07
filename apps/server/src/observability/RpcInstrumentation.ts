@@ -14,6 +14,9 @@ type WsRpcMethod = RpcGroup.Rpcs<typeof WsRpcGroup>["_tag"];
 const RPC_AGGREGATES = {
   [WS_METHODS.managedDesktopAvailability]: "managedDesktop",
   [WS_METHODS.managedDesktopList]: "managedDesktop",
+  [WS_METHODS.managedDesktopRename]: "managedDesktop",
+  [WS_METHODS.managedDesktopOptions]: "managedDesktop",
+  [WS_METHODS.managedDesktopBrowse]: "managedDesktop",
   [WS_METHODS.managedDesktopCreate]: "managedDesktop",
   [WS_METHODS.managedDesktopStart]: "managedDesktop",
   [WS_METHODS.managedDesktopStop]: "managedDesktop",

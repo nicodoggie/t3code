@@ -1,6 +1,26 @@
 import { EnvironmentId, type ManagedDesktopSnapshot } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { linkedDesktopContainers, selectDesktopContainerHost } from "./managedDesktop.ts";
+import {
+  isDesktopContainerHost,
+  linkedDesktopContainers,
+  selectDesktopContainerHost,
+} from "./managedDesktop.ts";
+
+it("only advertises container desktops on connected hosts with Labs enabled", () => {
+  const host = (enabled: boolean, supported = true, phase: "connected" | "offline" = "connected") =>
+    ({
+      connection: { phase },
+      serverConfig: {
+        environment: { capabilities: { containerizedDesktops: supported } },
+        settings: { containerizedDesktopsEnabled: enabled },
+      },
+    }) as Parameters<typeof isDesktopContainerHost>[0];
+
+  expect(isDesktopContainerHost(host(false))).toBe(false);
+  expect(isDesktopContainerHost(host(true))).toBe(true);
+  expect(isDesktopContainerHost(host(true, false))).toBe(false);
+  expect(isDesktopContainerHost(host(true, true, "offline"))).toBe(false);
+});
 
 const hostA = EnvironmentId.make("host-a");
 const hostB = EnvironmentId.make("host-b");
@@ -32,7 +52,7 @@ it("does not fall back to another host after an explicit selection disappears", 
 it("keeps only linked containers and preserves the owning route and control availability", () => {
   expect(
     linkedDesktopContainers(hostA, [
-      { ...base, linkLabel: "Studio" },
+      { ...base, name: "Studio", linkLabel: "Old hostname" },
       {
         ...base,
         childEnvironmentId: "stopped",

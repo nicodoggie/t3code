@@ -127,14 +127,15 @@ export function AddEnvironmentDialog({
     }
     return keys;
   })();
-  const [savedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh" | "container">(
+  const [selectedBackendMode, setSavedBackendMode] = useState<"remote" | "ssh" | "container">(
     "remote",
   );
   const [isCreatingDesktop, setIsCreatingDesktop] = useState(false);
   const desktopHosts = useDesktopContainerHosts();
-  const offerContainer =
-    !routeTarget && !prefill && (desktopHosts.length > 0 || savedBackendMode === "container");
-  const addingContainer = offerContainer && savedBackendMode === "container";
+  const offerContainer = !routeTarget && !prefill && desktopHosts.length > 0;
+  const savedBackendMode =
+    !offerContainer && selectedBackendMode === "container" ? "remote" : selectedBackendMode;
+  const addingContainer = savedBackendMode === "container";
   const [savedBackendHost, setSavedBackendHost] = useState(prefill?.host ?? initialHost);
   const [savedBackendPairingCode, setSavedBackendPairingCode] = useState("");
   const [savedBackendSshHost, setSavedBackendSshHost] = useState("");

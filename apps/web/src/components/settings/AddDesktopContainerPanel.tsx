@@ -1,16 +1,17 @@
+import { selectDesktopContainerHost } from "@t3tools/client-runtime/state/managedDesktop";
 import {
-  desktopContainerUnavailable,
-  selectDesktopContainerHost,
-} from "@t3tools/client-runtime/state/managedDesktop";
-import type { EnvironmentId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react";
+  AuthTerminalOperateScope,
+  type EnvironmentId,
+  type ManagedDesktopConfiguration,
+} from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { useId, useState } from "react";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { managedDesktopEnvironment } from "~/state/managedDesktop";
-import { useEnvironmentQuery } from "~/state/query";
+import { useEnvironmentScope } from "~/state/session";
+import { ManagedDesktopForm } from "./ManagedDesktopForm";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Alert, AlertDescription } from "../ui/alert";
-import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 
 export function AddDesktopContainerPanel({
@@ -25,32 +26,25 @@ export function AddDesktopContainerPanel({
   readonly onCreated: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const machineLabelId = useId();
   const [selectedHost, setSelectedHost] = useState<EnvironmentId | null>(null);
   const [failedHost, setFailedHost] = useState<EnvironmentId | null>(null);
   const host = selectDesktopContainerHost(hosts, selectedHost);
-  const availability = useEnvironmentQuery(
-    host
-      ? managedDesktopEnvironment.availability({ environmentId: host.environmentId, input: {} })
-      : null,
-    messages,
-  );
+  const customAllowed = useEnvironmentScope(host?.environmentId ?? null, AuthTerminalOperateScope);
   const create = useAtomCommand(managedDesktopEnvironment.create);
-  const reason = availability.data?.reason;
-  const canCreate =
-    availability.isSuccess && !availability.isPending && availability.data?.available === true;
-  async function createDesktop() {
-    if (!host || !canCreate || pending) return;
+  async function createDesktop(input: {
+    name?: string;
+    configuration?: ManagedDesktopConfiguration;
+  }) {
+    if (!host || pending) return;
     const { environmentId } = host;
     onPendingChange(true);
     setFailedHost(null);
-    const result = await create({ environmentId, input: {} });
+    const result = await create({ environmentId, input });
     onPendingChange(false);
     if (result._tag === "Success") onCreated();
     else {
       setFailedHost(environmentId);
-      availability.refresh();
     }
   }
   return (
@@ -85,14 +79,14 @@ export function AddDesktopContainerPanel({
         <p className="text-sm text-muted-foreground">{gt("No Linux hosts are connected.")}</p>
       )}
       {host ? (
-        <div aria-live="polite" className="text-sm text-muted-foreground">
-          {availability.isPending
-            ? gt("Loading prerequisites…")
-            : (availability.error ??
-              (reason && reason !== "ready"
-                ? messages(desktopContainerUnavailable[reason])
-                : null))}
-        </div>
+        <ManagedDesktopForm
+          key={host.environmentId}
+          environmentId={host.environmentId}
+          hostLabel={host.label}
+          customAllowed={customAllowed}
+          pending={pending}
+          onSubmit={createDesktop}
+        />
       ) : null}
       {host && failedHost === host.environmentId ? (
         <Alert variant="error">
@@ -103,20 +97,6 @@ export function AddDesktopContainerPanel({
           </AlertDescription>
         </Alert>
       ) : null}
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {host && !canCreate ? (
-          <Button
-            variant="outline"
-            disabled={pending || availability.isPending}
-            onClick={availability.refresh}
-          >
-            {gt("Refresh")}
-          </Button>
-        ) : null}
-        <Button disabled={!host || !canCreate || pending} onClick={() => void createDesktop()}>
-          {pending ? gt("Creating…") : gt("Create desktop")}
-        </Button>
-      </div>
     </div>
   );
 }

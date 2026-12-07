@@ -21,6 +21,7 @@ import { WS_METHODS } from "./rpc.ts";
 /** Incremental client enforcement; the server still authorizes every request. */
 export const CLIENT_GUARDED_RPC_SCOPES = {
   [WS_METHODS.managedDesktopCreate]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopRename]: AuthAccessWriteScope,
   [WS_METHODS.managedDesktopStart]: AuthAccessWriteScope,
   [WS_METHODS.managedDesktopStop]: AuthAccessWriteScope,
   [WS_METHODS.managedDesktopUpdate]: AuthAccessWriteScope,
@@ -128,7 +129,15 @@ export function clientRpcRequiredScopes(
   input: unknown,
 ): readonly AuthEnvironmentScope[] {
   if (method.startsWith("managedDesktop.") && Object.hasOwn(CLIENT_GUARDED_RPC_SCOPES, method)) {
-    return [AuthAccessWriteScope, AuthEnvironmentMaintainScope];
+    const custom =
+      (method === WS_METHODS.managedDesktopCreate || method === WS_METHODS.managedDesktopUpdate) &&
+      typeof input === "object" &&
+      input !== null &&
+      "configuration" in input &&
+      input.configuration !== undefined;
+    return custom
+      ? [AuthAccessWriteScope, AuthEnvironmentMaintainScope, AuthTerminalOperateScope]
+      : [AuthAccessWriteScope, AuthEnvironmentMaintainScope];
   }
   if (method === WS_METHODS.gitPreparePullRequestThread && input !== undefined) {
     const payload = decodePrepareThread(input);

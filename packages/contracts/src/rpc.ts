@@ -1,8 +1,15 @@
 import {
   ManagedDesktopAvailability,
+  ManagedDesktopAvailabilityInput,
   ManagedDesktopSnapshot,
   ManagedDesktopRecord,
   ManagedDesktopInput,
+  ManagedDesktopCreateInput,
+  ManagedDesktopRenameInput,
+  ManagedDesktopUpdateInput,
+  ManagedDesktopOptions,
+  ManagedDesktopBrowseInput,
+  ManagedDesktopBrowseResult,
   ManagedDesktopDeleteConfirmation,
   ManagedDesktopError,
 } from "./managedDesktopEnvironment.ts";
@@ -501,6 +508,9 @@ export const WS_METHODS = {
   managedDesktopAvailability: "managedDesktop.availability",
   managedDesktopList: "managedDesktop.list",
   managedDesktopCreate: "managedDesktop.create",
+  managedDesktopRename: "managedDesktop.rename",
+  managedDesktopOptions: "managedDesktop.options",
+  managedDesktopBrowse: "managedDesktop.browse",
   managedDesktopStart: "managedDesktop.start",
   managedDesktopStop: "managedDesktop.stop",
   managedDesktopUpdate: "managedDesktop.update",
@@ -2488,7 +2498,7 @@ export class RpcScopeAuthorization extends RpcMiddleware.Service<RpcScopeAuthori
 
 const managedDesktopRpcs = [
   Rpc.make(WS_METHODS.managedDesktopAvailability, {
-    payload: Schema.Struct({}),
+    payload: ManagedDesktopAvailabilityInput,
     success: ManagedDesktopAvailability,
     error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
   }),
@@ -2498,8 +2508,23 @@ const managedDesktopRpcs = [
     error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
   }),
   Rpc.make(WS_METHODS.managedDesktopCreate, {
-    payload: Schema.Struct({}),
+    payload: ManagedDesktopCreateInput,
     success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopRename, {
+    payload: ManagedDesktopRenameInput,
+    success: ManagedDesktopRecord,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopOptions, {
+    payload: Schema.Struct({}),
+    success: ManagedDesktopOptions,
+    error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
+  }),
+  Rpc.make(WS_METHODS.managedDesktopBrowse, {
+    payload: ManagedDesktopBrowseInput,
+    success: ManagedDesktopBrowseResult,
     error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
   }),
   Rpc.make(WS_METHODS.managedDesktopStart, {
@@ -2513,7 +2538,7 @@ const managedDesktopRpcs = [
     error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
   }),
   Rpc.make(WS_METHODS.managedDesktopUpdate, {
-    payload: ManagedDesktopInput,
+    payload: ManagedDesktopUpdateInput,
     success: ManagedDesktopRecord,
     error: Schema.Union([ManagedDesktopError, EnvironmentAuthorizationError]),
   }),

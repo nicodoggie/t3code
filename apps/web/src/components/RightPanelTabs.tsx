@@ -641,6 +641,7 @@ function surfaceTitle(
   surface: RightPanelSurface,
   sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
   terminalLabelsById: ReadonlyMap<string, string>,
+  desktopChoices: readonly SurfaceChoice[],
   resolve: MessageResolver = m,
 ): string {
   switch (surface.kind) {
@@ -665,7 +666,7 @@ function surfaceTitle(
       // A git host numbers its issues; a tracker with keys of its own, such as Linear, names them.
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
     case "desktop":
-      return surface.label;
+      return desktopChoices.find((choice) => choice.id === surface.id)?.title ?? surface.label;
     case "device":
       return surface.title ?? surface.target?.name ?? resolve(msg("Device"));
     case "thread":
@@ -1522,6 +1523,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                 focusedSurface,
                 props.previewSessions,
                 props.terminalLabelsById,
+                desktopChoices,
                 messages,
               ),
             })
@@ -1582,6 +1584,7 @@ export function RightPanelTabs(props: RightPanelTabsProps) {
                       surface,
                       props.previewSessions,
                       props.terminalLabelsById,
+                      desktopChoices,
                       messages,
                     )}
                     audio={tabAudioState(

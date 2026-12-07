@@ -177,6 +177,8 @@ it.effect(
         expect((yield* service.create().pipe(Effect.flip)).reason).toBe("prerequisite");
         expect((yield* service.start(input).pipe(Effect.flip)).reason).toBe("prerequisite");
         expect((yield* service.update(input).pipe(Effect.flip)).reason).toBe("prerequisite");
+        expect((yield* service.options().pipe(Effect.flip)).reason).toBe("prerequisite");
+        expect((yield* service.browse({}).pipe(Effect.flip)).reason).toBe("prerequisite");
         expect(f.calls.slice(previousCalls)).toEqual([]);
         expect(yield* service.list()).toEqual([]);
       }).pipe(Effect.provide(f.layer));
@@ -222,10 +224,17 @@ it.effect("persists pending deletion, rejects stale confirmation and mismatched 
         yield* encodeRecord(record),
       );
       const service = yield* Managed.ManagedDesktopEnvironments;
+      const beforeRename = f.calls.length;
+      const renamed = yield* service.rename({ resourceId: record.resourceId, name: "Test Studio" });
+      expect(renamed).toEqual({ ...record, name: "Test Studio" });
+      expect((yield* service.create({ name: "test studio" }).pipe(Effect.flip)).reason).toBe(
+        "name-conflict",
+      );
+      expect(f.calls.slice(beforeRename)).toEqual([]);
       const pending = yield* service.requestDelete(record);
       expect((yield* service.list())[0]).toMatchObject({
         pendingDelete: pending.pendingDelete,
-        linkLabel: "Desktop container",
+        linkLabel: "Test Studio",
         linkStatus: "reachable",
       });
       yield* service.cancelDelete(record);

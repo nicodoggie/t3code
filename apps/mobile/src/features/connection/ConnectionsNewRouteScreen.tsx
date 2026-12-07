@@ -97,7 +97,8 @@ function PairingForm({
   const [addMode, setAddMode] = useState<"remote" | "container">("remote");
   const [isCreatingDesktop, setIsCreatingDesktop] = useState(false);
   const desktopHosts = useDesktopContainerHosts();
-  const offerContainer = routeFor === undefined && linked === null && routePairingUrl === "";
+  const offerContainer =
+    routeFor === undefined && linked === null && routePairingUrl === "" && desktopHosts.length > 0;
   const addingContainer = offerContainer && addMode === "container";
   const pairingConnectionError = submitError ?? autoConnect.error;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
@@ -241,7 +242,7 @@ function PairingForm({
         }}
       >
         <View collapsable={false} className="gap-6.5">
-          {offerContainer && (desktopHosts.length > 0 || addingContainer) ? (
+          {offerContainer ? (
             <SegmentedControl
               role="tab"
               options={[

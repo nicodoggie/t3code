@@ -1,17 +1,14 @@
-import {
-  desktopContainerUnavailable,
-  selectDesktopContainerHost,
-} from "@t3tools/client-runtime/state/managedDesktop";
+import { selectDesktopContainerHost } from "@t3tools/client-runtime/state/managedDesktop";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useGT, useMessages } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { useState } from "react";
 import { View } from "react-native";
 import { AppText } from "../../components/ui/AppText";
-import { Button } from "../../components/ui/Button";
+import type { ManagedDesktopConfiguration } from "@t3tools/contracts";
+import { ManagedDesktopForm } from "../settings/ManagedDesktopForm";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import type { EnvironmentPresentation } from "../../state/environments";
 import { managedDesktopEnvironment } from "../../state/managedDesktop";
-import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "../settings/components/SettingsSection";
 
@@ -27,31 +24,22 @@ export function AddDesktopContainerPanel({
   readonly onCreated: () => void;
 }) {
   const gt = useGT();
-  const messages = useMessages();
   const [selectedHost, setSelectedHost] = useState<EnvironmentId | null>(null);
   const [failedHost, setFailedHost] = useState<EnvironmentId | null>(null);
   const host = selectDesktopContainerHost(hosts, selectedHost);
-  const availability = useEnvironmentQuery(
-    host
-      ? managedDesktopEnvironment.availability({ environmentId: host.environmentId, input: {} })
-      : null,
-  );
   const create = useAtomCommand(managedDesktopEnvironment.create);
-  const reason = availability.data?.reason;
-  const canCreate =
-    availability.isSuccess && !availability.isPending && availability.data?.available === true;
-  async function createDesktop() {
-    if (!host || !canCreate || pending) return;
+  async function createDesktop(input: {
+    name?: string;
+    configuration?: ManagedDesktopConfiguration;
+  }) {
+    if (!host || pending) return;
     const { environmentId } = host;
     onPendingChange(true);
     setFailedHost(null);
-    const result = await create({ environmentId, input: {} });
+    const result = await create({ environmentId, input });
     onPendingChange(false);
     if (result._tag === "Success") onCreated();
-    else {
-      setFailedHost(environmentId);
-      availability.refresh();
-    }
+    else setFailedHost(environmentId);
   }
   return (
     <View className="gap-4">
@@ -77,14 +65,13 @@ export function AddDesktopContainerPanel({
         </AppText>
       )}
       {host ? (
-        <AppText accessibilityLiveRegion="polite" className="text-sm text-foreground-muted">
-          {availability.isPending
-            ? gt("Loading prerequisites…")
-            : (availability.error ??
-              (reason && reason !== "ready"
-                ? messages(desktopContainerUnavailable[reason])
-                : null))}
-        </AppText>
+        <ManagedDesktopForm
+          key={host.environmentId}
+          environmentId={host.environmentId}
+          hostLabel={host.label}
+          pending={pending}
+          onSubmit={(input) => void createDesktop(input)}
+        />
       ) : null}
       {host && failedHost === host.environmentId ? (
         <AppText accessibilityLiveRegion="polite" className="text-sm text-danger-foreground">
@@ -92,23 +79,6 @@ export function AddDesktopContainerPanel({
             "Could not create the desktop container. Check Managed desktops on this host before trying again.",
           )}
         </AppText>
-      ) : null}
-      <Button
-        fullWidth
-        tone="primary"
-        loading={pending}
-        disabled={!host || !canCreate}
-        label={pending ? gt("Creating…") : gt("Create desktop")}
-        onPress={() => void createDesktop()}
-      />
-      {host && !canCreate ? (
-        <Button
-          fullWidth
-          tone="text"
-          disabled={pending || availability.isPending}
-          label={gt("Refresh")}
-          onPress={availability.refresh}
-        />
       ) : null}
     </View>
   );

@@ -47,6 +47,8 @@ export const RPC_REQUIRED_SCOPES = {
   ...CLIENT_GUARDED_RPC_SCOPES,
   [WS_METHODS.managedDesktopAvailability]: AuthAccessWriteScope,
   [WS_METHODS.managedDesktopList]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopOptions]: AuthAccessWriteScope,
+  [WS_METHODS.managedDesktopBrowse]: AuthAccessWriteScope,
   [ORCHESTRATION_V2_WS_METHODS.dispatchCommand]: AuthOrchestrationOperateScope,
   [ORCHESTRATION_V2_WS_METHODS.getWorkflowScript]: AuthOrchestrationReadScope,
   [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: AuthOrchestrationReadScope,
@@ -319,6 +321,9 @@ const requiredScopesForRpcCall = (
   method: string,
   payload: unknown,
 ): ReadonlyArray<AuthEnvironmentScope> => {
+  if (method === WS_METHODS.managedDesktopOptions || method === WS_METHODS.managedDesktopBrowse) {
+    return [AuthAccessWriteScope, AuthEnvironmentMaintainScope, AuthTerminalOperateScope];
+  }
   if (method === WS_METHODS.serverRetryResourceTelemetry) {
     return [AuthEnvironmentMaintainScope, AuthDiagnosticsReadScope];
   }

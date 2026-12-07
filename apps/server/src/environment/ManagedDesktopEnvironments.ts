@@ -2,18 +2,28 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as NodeURL from "node:url";
 import { EnvironmentId } from "@t3tools/contracts";
 import {
+  DEFAULT_MANAGED_DESKTOP_CONFIGURATION,
   ManagedDesktopRecord,
   type ManagedDesktopSnapshot,
   ManagedDesktopInput,
+  ManagedDesktopCreateInput,
+  ManagedDesktopRenameInput,
+  ManagedDesktopUpdateInput,
   ManagedDesktopDeleteConfirmation,
   ManagedDesktopError,
+  type ManagedDesktopConfiguration,
   type ManagedDesktopAvailability,
+  type ManagedDesktopAvailabilityInput,
+  type ManagedDesktopOptions,
+  type ManagedDesktopBrowseInput,
+  type ManagedDesktopBrowseResult,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Config from "../config.ts";
@@ -21,6 +31,13 @@ import * as ProcessRunner from "../processRunner.ts";
 import * as PeerLinks from "../peer/PeerLinks.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "./ServerEnvironment.ts";
+import {
+  desktopImageReference,
+  desktopLaunchArguments,
+  isAbsoluteDesktopPath,
+  managedCapabilityAllowlist,
+  validateManagedDesktopLaunch,
+} from "./ManagedDesktopLaunch.ts";
 
 const decodeJson = Schema.decodeEffect(Schema.fromJsonString(Schema.Unknown));
 const encodeRecord = Schema.encodeEffect(Schema.fromJsonString(ManagedDesktopRecord));
@@ -32,13 +49,20 @@ type Result<A> = Effect.Effect<A, ManagedDesktopError>;
 export class ManagedDesktopEnvironments extends Context.Service<
   ManagedDesktopEnvironments,
   {
-    readonly availability: () => Result<ManagedDesktopAvailability>;
+    readonly availability: (
+      input?: typeof ManagedDesktopAvailabilityInput.Type,
+    ) => Result<ManagedDesktopAvailability>;
     readonly list: () => Result<ReadonlyArray<ManagedDesktopSnapshot>>;
-    readonly create: () => Result<Record>;
+    readonly options: () => Result<typeof ManagedDesktopOptions.Type>;
+    readonly browse: (
+      input: typeof ManagedDesktopBrowseInput.Type,
+    ) => Result<typeof ManagedDesktopBrowseResult.Type>;
+    readonly create: (input?: typeof ManagedDesktopCreateInput.Type) => Result<Record>;
+    readonly rename: (input: typeof ManagedDesktopRenameInput.Type) => Result<Record>;
     readonly start: (input: typeof ManagedDesktopInput.Type) => Result<Record>;
     readonly stop: (input: typeof ManagedDesktopInput.Type) => Result<Record>;
     /** Replaces the container; interrupts running processes and unsaved desktop state. */
-    readonly update: (input: typeof ManagedDesktopInput.Type) => Result<Record>;
+    readonly update: (input: typeof ManagedDesktopUpdateInput.Type) => Result<Record>;
     readonly requestDelete: (input: typeof ManagedDesktopInput.Type) => Result<Record>;
     readonly cancelDelete: (input: typeof ManagedDesktopInput.Type) => Result<Record>;
     /** Transport must authenticate a human session; never expose this operation to agents. */
@@ -60,6 +84,7 @@ const make = Effect.gen(function* () {
     }),
   );
   const fs = yield* FileSystem.FileSystem;
+  const paths = yield* Path.Path;
   const config = yield* Config.ServerConfig;
   const env = yield* HostProcess.Environment;
   const runner = yield* ProcessRunner.ProcessRunner;
@@ -70,6 +95,8 @@ const make = Effect.gen(function* () {
   const permit = yield* Semaphore.make(1);
   const directory = `${config.stateDir}/managed-desktops`;
   const image = env.T3CODE_CONTAINER_DESKTOP_IMAGE ?? "localhost/t3code/desktop-poc:local";
+  const homeDirectory = yield* HostProcess.HomeDirectory;
+  const capabilities = managedCapabilityAllowlist(env.T3CODE_CONTAINER_DESKTOP_CAPABILITIES);
   const profile =
     env.T3CODE_CONTAINER_DESKTOP_SECCOMP_PATH ??
     NodeURL.fileURLToPath(new URL("./managed-desktop/seccomp-chromium.json", import.meta.url));
@@ -78,9 +105,10 @@ const make = Effect.gen(function* () {
     Schema.decodeUnknownEffect(schema)(value).pipe(Effect.mapError(() => error("input")));
   const docker = Effect.fn("ManagedDesktopEnvironments.docker")(function* (
     args: ReadonlyArray<string>,
+    timeout: import("effect/Duration").Input = "90 seconds",
   ) {
     const result = yield* runner
-      .run({ command: "docker", args, timeout: "90 seconds", maxOutputBytes: 1024 * 1024 })
+      .run({ command: "docker", args, timeout, maxOutputBytes: 1024 * 1024 })
       .pipe(Effect.mapError(() => error("docker")));
     if (result.code !== 0 || result.timedOut || result.stdoutTruncated || result.stdoutInvalidUtf8)
       return yield* error("docker");
@@ -107,6 +135,31 @@ const make = Effect.gen(function* () {
     const record = yield* decodeRecord(text);
     if (record.ownerEnvironmentId !== owner) return yield* error("identity");
     return record;
+  });
+  const readRecords = Effect.fn("ManagedDesktopEnvironments.readRecords")(function* () {
+    if (!(yield* fs.exists(directory))) return [];
+    const files = yield* fs.readDirectory(directory);
+    return yield* Effect.forEach(
+      files.filter((name) => /^[a-f0-9-]{36}\.json$/u.test(name)),
+      (name) => read({ resourceId: name.slice(0, -5) }),
+    );
+  });
+  const checkName = Effect.fn("ManagedDesktopEnvironments.checkName")(function* (
+    name: string,
+    resourceId?: string,
+  ) {
+    if (/\p{Cc}/u.test(name)) return yield* error("input");
+    const key = (value: string) => value.normalize("NFKC").toLowerCase();
+    if (
+      (yield* readRecords()).some(
+        (record) =>
+          record.resourceId !== resourceId &&
+          record.state !== "deleted" &&
+          record.name &&
+          key(record.name) === key(name),
+      )
+    )
+      return yield* error("name-conflict");
   });
   const normalize = <A, E>(effect: Effect.Effect<A, E>) =>
     effect.pipe(Effect.mapError((e) => (isManagedError(e) ? e : error("storage"))));
@@ -198,7 +251,28 @@ const make = Effect.gen(function* () {
     }
     return r;
   });
-  const availability = Effect.fn("ManagedDesktopEnvironments.availability")(function* () {
+  const runtimeLabel = (ref: string, label: string) =>
+    docker(["image", "inspect", "--format", `{{index .Config.Labels "${label}"}}`, "--", ref]);
+  const compatibleImage = Effect.fn("ManagedDesktopEnvironments.compatibleImage")(function* (
+    ref: string,
+  ) {
+    const host = yield* docker(["version", "--format", "{{.Server.Arch}}"]);
+    const architecture = yield* docker([
+      "image",
+      "inspect",
+      ref,
+      "--format",
+      "{{.Architecture}}",
+    ]).pipe(Effect.orElseSucceed(() => ""));
+    if (!architecture || architecture !== host) return "image-unavailable" as const;
+    const runtime = yield* runtimeLabel(ref, "codes.t3.managed-desktop-runtime").pipe(
+      Effect.orElseSucceed(() => ""),
+    );
+    return runtime === "1" ? ("ready" as const) : ("assets-unavailable" as const);
+  });
+  const availability = Effect.fn("ManagedDesktopEnvironments.availability")(function* (
+    input: typeof ManagedDesktopAvailabilityInput.Type = {},
+  ) {
     const unavailable = (
       reason: ManagedDesktopAvailability["reason"],
     ): ManagedDesktopAvailability => ({ available: false, reason });
@@ -217,23 +291,72 @@ const make = Effect.gen(function* () {
       ))
     )
       return unavailable("docker-unavailable");
-    const host = yield* docker(["version", "--format", "{{.Server.Arch}}"]);
-    const arch = yield* docker(["image", "inspect", image, "--format", "{{.Architecture}}"]).pipe(
-      Effect.orElseSucceed(() => ""),
-    );
-    if (!arch || host !== arch) return unavailable("image-unavailable");
-    const assets = yield* docker([
-      "image",
-      "inspect",
-      image,
-      "--format",
-      '{{index .Config.Labels "codes.t3.managed-desktop-runtime"}}',
-    ]).pipe(Effect.orElseSucceed(() => ""));
-    if (assets !== "1") return unavailable("assets-unavailable");
-    return { available: true, reason: "ready" } satisfies ManagedDesktopAvailability;
+    const status = input.customImage ? "ready" : yield* compatibleImage(image);
+    return { available: status === "ready", reason: status } satisfies ManagedDesktopAvailability;
   });
-  const preflight = Effect.fn("ManagedDesktopEnvironments.preflight")(function* () {
-    if (!(yield* availability()).available) return yield* error("prerequisite");
+  const preflight = Effect.fn("ManagedDesktopEnvironments.preflight")(function* (
+    customImage = false,
+  ) {
+    if (!(yield* availability({ customImage })).available) return yield* error("prerequisite");
+  });
+  const prepareConfiguration = Effect.fn("ManagedDesktopEnvironments.prepareConfiguration")(
+    function* (configuration: ManagedDesktopConfiguration) {
+      if (
+        configuration.mounts.length ||
+        configuration.devices.length ||
+        configuration.source.kind === "dockerfile"
+      ) {
+        const endpoint =
+          (!env.DOCKER_CONTEXT && env.DOCKER_HOST) ||
+          (yield* docker(["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"]));
+        if (!endpoint.startsWith("unix:///")) return yield* error("configuration");
+      }
+      return yield* validateManagedDesktopLaunch(configuration, fs, {
+        capabilities,
+        stateDirectory: config.stateDir,
+        homeDirectory,
+      });
+    },
+  );
+  const prepareImage = Effect.fn("ManagedDesktopEnvironments.prepareImage")(function* (
+    configuration: ManagedDesktopConfiguration,
+  ) {
+    const source = configuration.source;
+    let reference = image;
+    if (source.kind === "local" || source.kind === "registry") {
+      const ref = desktopImageReference(source.reference, source.kind === "registry");
+      if (!ref) return yield* error("image");
+      reference = ref;
+      if (source.kind === "registry")
+        yield* docker(["image", "pull", "--quiet", "--", reference], "10 minutes");
+    } else if (source.kind === "dockerfile") {
+      if (!isAbsoluteDesktopPath(source.path) || !isAbsoluteDesktopPath(source.context))
+        return yield* error("configuration");
+      const context = yield* fs
+        .realPath(source.context)
+        .pipe(Effect.mapError(() => error("configuration")));
+      const file = yield* fs
+        .realPath(source.path)
+        .pipe(Effect.mapError(() => error("configuration")));
+      if (
+        context === "/" ||
+        !file.startsWith(`${context}/`) ||
+        (yield* fs.stat(context).pipe(Effect.mapError(() => error("configuration")))).type !==
+          "Directory" ||
+        (yield* fs.stat(file).pipe(Effect.mapError(() => error("configuration")))).type !== "File"
+      )
+        return yield* error("configuration");
+      reference = yield* docker(["build", "--quiet", "--file", file, "--", context], "20 minutes");
+      if (!/^sha256:[a-f0-9]{64}$/u.test(reference)) return yield* error("image");
+    }
+    const imageDigest = yield* docker(["image", "inspect", reference, "--format", "{{.Id}}"]);
+    if ((yield* compatibleImage(imageDigest)) !== "ready") return yield* error("image");
+    if (
+      configuration.groups.length &&
+      (yield* runtimeLabel(imageDigest, "codes.t3.managed-desktop-groups")) !== "1"
+    )
+      return yield* error("configuration");
+    return { image: source.kind === "dockerfile" ? source.path : reference, imageDigest };
   });
   const provision = Effect.fn("ManagedDesktopEnvironments.provision")(function* (r: Record) {
     yield* validate(r, false);
@@ -270,6 +393,8 @@ const make = Effect.gen(function* () {
           `type=volume,source=${r.volumeName},target=/home/cua`,
           "--env",
           `T3CODE_MANAGED_ENVIRONMENT_ID=${r.childEnvironmentId}`,
+          ...desktopLaunchArguments(r.configuration ?? DEFAULT_MANAGED_DESKTOP_CONFIGURATION),
+          "--",
           r.imageDigest,
         ]);
       }),
@@ -314,9 +439,10 @@ const make = Effect.gen(function* () {
     (input: typeof ManagedDesktopInput.Type) =>
       locked(
         Effect.gen(function* () {
-          yield* preflight();
+          yield* preflight(true);
           let r = yield* read(input);
           if (r.state === "deleted" || r.state === "deleting") return yield* error("identity");
+          if (r.configuration) yield* prepareConfiguration(r.configuration);
           r = invalidate(yield* reconcile(r));
           if (!r.containerId) {
             yield* docker(["volume", "create", ...labels(r), r.volumeName]);
@@ -331,15 +457,82 @@ const make = Effect.gen(function* () {
   );
   return ManagedDesktopEnvironments.of({
     availability,
+    options: Effect.fn("ManagedDesktopEnvironments.options")(function* () {
+      yield* preflight(true);
+      const images = yield* docker([
+        "image",
+        "ls",
+        "--filter",
+        "label=codes.t3.managed-desktop-runtime=1",
+        "--format",
+        "{{.Repository}}:{{.Tag}}",
+      ]);
+      const references = [
+        ...new Set(images.split("\n").filter((ref) => desktopImageReference(ref))),
+      ];
+      if (references.length === 0) return { localImages: [], capabilities };
+      const host = yield* docker(["version", "--format", "{{.Server.Arch}}"]);
+      const localImages = yield* Effect.filter(
+        references,
+        (ref) =>
+          docker(["image", "inspect", "--format", "{{.Os}}/{{.Architecture}}", "--", ref]).pipe(
+            Effect.map((platform) => platform === `linux/${host}`),
+            Effect.orElseSucceed(() => false),
+          ),
+        { concurrency: 4 },
+      );
+      return { localImages: localImages.sort(), capabilities };
+    }),
+    browse: Effect.fn("ManagedDesktopEnvironments.browse")((input) =>
+      normalize(
+        Effect.gen(function* () {
+          yield* preflight(true);
+          const requested = input.directory ?? homeDirectory;
+          if (!isAbsoluteDesktopPath(requested)) return yield* error("input");
+          const directory = yield* fs.realPath(requested);
+          const names = (yield* fs.readDirectory(directory)).sort();
+          const entries = yield* Effect.forEach(
+            names.slice(0, 512),
+            (name) =>
+              Effect.gen(function* () {
+                const path = paths.join(directory, name);
+                if (!isAbsoluteDesktopPath(path)) return [];
+                const type = (yield* fs.stat(path)).type;
+                return type === "File" || type === "Directory"
+                  ? [
+                      {
+                        path,
+                        name,
+                        kind: type === "File" ? ("file" as const) : ("directory" as const),
+                      },
+                    ]
+                  : [];
+              }).pipe(Effect.orElseSucceed(() => [])),
+            { concurrency: 8 },
+          );
+          return {
+            directory,
+            parent: directory === "/" ? null : paths.dirname(directory),
+            entries: entries.flat(),
+          };
+        }),
+      ),
+    ),
+    rename: Effect.fn("ManagedDesktopEnvironments.rename")((input) =>
+      locked(
+        Effect.gen(function* () {
+          const { name } = yield* decode(ManagedDesktopRenameInput, input);
+          const r = yield* read(input);
+          if (r.state === "deleted" || r.state === "deleting") return yield* error("identity");
+          yield* checkName(name, r.resourceId);
+          return r.name === name ? r : yield* save({ ...r, name });
+        }),
+      ),
+    ),
     list: Effect.fn("ManagedDesktopEnvironments.list")(() =>
       locked(
         Effect.gen(function* () {
-          if (!(yield* fs.exists(directory))) return [];
-          const files = yield* fs.readDirectory(directory);
-          const records = yield* Effect.forEach(
-            files.filter((name) => /^[a-f0-9-]{36}\.json$/.test(name)),
-            (name) => read({ resourceId: name.slice(0, -5) }),
-          );
+          const records = yield* readRecords();
           const linkedIds = new Set(
             records.flatMap((record) =>
               record.containerId === null ? [] : [EnvironmentId.make(record.childEnvironmentId)],
@@ -365,6 +558,7 @@ const make = Effect.gen(function* () {
                     Effect.orElseSucceed(() => "unknown" as const),
                   )
                 : ("missing" as const);
+              const linkLabel = r.name ?? link?.label;
               return {
                 ...r,
                 containerState,
@@ -372,19 +566,26 @@ const make = Effect.gen(function* () {
                   linksById === null
                     ? ("unknown" as const)
                     : (link?.status ?? ("unlinked" as const)),
-                ...(link ? { linkLabel: link.label } : {}),
+                ...(linkLabel ? { linkLabel } : {}),
               };
             }),
           );
         }),
       ),
     ),
-    create: Effect.fn("ManagedDesktopEnvironments.create")(() =>
+    create: Effect.fn("ManagedDesktopEnvironments.create")((input = {}) =>
       locked(
         Effect.gen(function* () {
-          yield* preflight();
+          const { name, configuration } = yield* decode(ManagedDesktopCreateInput, input);
+          if (name) yield* checkName(name);
+          yield* preflight(
+            configuration?.source.kind !== undefined && configuration.source.kind !== "default",
+          );
+          const prepared = configuration ? yield* prepareConfiguration(configuration) : undefined;
+          const selectedImage = yield* prepareImage(
+            prepared ?? DEFAULT_MANAGED_DESKTOP_CONFIGURATION,
+          );
           const resourceId = yield* newId;
-          const digest = yield* docker(["image", "inspect", image, "--format", "{{.Id}}"]);
           let r: Record = {
             resourceId,
             ownerEnvironmentId: owner,
@@ -392,8 +593,9 @@ const make = Effect.gen(function* () {
             containerId: null,
             volumeName: `t3-desktop-${resourceId}`,
             childEnvironmentId: yield* newId,
-            image,
-            imageDigest: digest,
+            ...(name ? { name } : {}),
+            ...(prepared ? { configuration: prepared } : {}),
+            ...selectedImage,
             state: "creating",
             pendingDelete: null,
           };
@@ -421,12 +623,18 @@ const make = Effect.gen(function* () {
     update: Effect.fn("ManagedDesktopEnvironments.update")((input) =>
       locked(
         Effect.gen(function* () {
-          yield* preflight();
+          const { configuration } = yield* decode(ManagedDesktopUpdateInput, input);
+          yield* preflight(true);
           let r = yield* read(input);
           if (r.state === "deleted" || r.state === "deleting") return yield* error("identity");
           r = invalidate(yield* reconcile(r));
           yield* validate(r, r.containerId !== null);
-          const digest = yield* docker(["image", "inspect", image, "--format", "{{.Id}}"]);
+          const prepared = configuration ?? r.configuration;
+          const checked = prepared ? yield* prepareConfiguration(prepared) : undefined;
+          const selection =
+            configuration || !r.configuration
+              ? yield* prepareImage(checked ?? DEFAULT_MANAGED_DESKTOP_CONFIGURATION)
+              : { image: r.image, imageDigest: r.imageDigest };
           yield* save({ ...r, state: "updating" });
           if (r.containerId) {
             yield* docker(["stop", r.containerId]);
@@ -436,8 +644,8 @@ const make = Effect.gen(function* () {
           r = yield* save({
             ...r,
             containerId: null,
-            image,
-            imageDigest: digest,
+            ...selection,
+            ...(checked ? { configuration: checked } : {}),
             state: "updating",
           });
           r = yield* provision(r);

@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import { offersLinkedEnvironments } from "@t3tools/client-runtime/link-request";
+import { isDesktopContainerHost } from "@t3tools/client-runtime/state/managedDesktop";
 import { AuthAccessWriteScope } from "@t3tools/contracts";
 import { useGT } from "gt-react-native";
 import { View } from "react-native";
@@ -16,7 +17,7 @@ export function SidebarDesktopContainers() {
   const { environments } = useEnvironments();
   const hosts = environments.filter(
     (environment) =>
-      environment.connection.phase === "connected" &&
+      isDesktopContainerHost(environment) &&
       environment.serverConfig?.environment.capabilities.desktopRelay &&
       offersLinkedEnvironments(environment.serverConfig),
   );

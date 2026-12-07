@@ -37,4 +37,4 @@ COPY scripts/container-desktop-poc/managed-ready.mjs /opt/t3/managed-ready.mjs
 COPY scripts/container-desktop-poc/managed-entrypoint.sh /opt/t3/managed-entrypoint.sh
 ENTRYPOINT ["/bin/sh", "/opt/t3/managed-entrypoint.sh"]
 
-LABEL codes.t3.managed-desktop-runtime="1"
+LABEL codes.t3.managed-desktop-runtime="1" codes.t3.managed-desktop-groups="1"

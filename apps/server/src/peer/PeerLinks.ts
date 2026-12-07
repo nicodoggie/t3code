@@ -20,6 +20,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Base64Url from "effect/encoding/Base64Url";
 import * as Hex from "effect/encoding/Hex";
 import * as Layer from "effect/Layer";
@@ -38,6 +39,8 @@ import * as HttpApiClient from "effect/http-api/HttpApiClient";
 import { isLocalLoopbackHost, isTailnetHost } from "@t3tools/shared/hostClassification";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as Config from "../config.ts";
+import { managedDesktopNames } from "../environment/ManagedDesktopNames.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ServerSettings from "../serverSettings.ts";
 
@@ -255,6 +258,12 @@ const make = Effect.gen(function* () {
   const digest = yield* Digest.Digest;
   const httpClient = yield* HttpClient.HttpClient;
   const environment = yield* ServerEnvironment.ServerEnvironment;
+  const config = yield* Config.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const aliases = environment.getEnvironmentId.pipe(
+    Effect.flatMap((owner) => managedDesktopNames(fs, config.stateDir, owner)),
+    Effect.orElseSucceed(() => new Map<EnvironmentId, string>()),
+  );
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const isOwnLoopback = yield* LoopbackHost;
   const enabled = serverSettings.getSettings.pipe(
@@ -659,17 +668,34 @@ const make = Effect.gen(function* () {
       toLink,
     );
     const now = yield* DateTime.now;
-    return yield* Effect.forEach(links, (link) => statusOf(link, now), {
-      concurrency: "unbounded",
-    });
+    if (links.length === 0) return [];
+    const labels = yield* aliases;
+    return yield* Effect.forEach(
+      links,
+      (link) =>
+        statusOf(link, now).pipe(
+          Effect.map((summary) => ({
+            ...summary,
+            label: labels.get(link.environmentId) ?? summary.label,
+          })),
+        ),
+      { concurrency: "unbounded" },
+    );
   });
 
   const names: PeerLinks["Service"]["names"] = Effect.gen(function* () {
     const links = yield* Effect.forEach(yield* readRows, toLink);
+    if (links.length === 0) return [];
+    const labels = yield* aliases;
     const now = yield* DateTime.now;
     return links.flatMap((link) =>
       DateTime.isGreaterThan(link.expiresAt, now)
-        ? [{ environmentId: link.environmentId, label: link.label }]
+        ? [
+            {
+              environmentId: link.environmentId,
+              label: labels.get(link.environmentId) ?? link.label,
+            },
+          ]
         : [],
     );
   });

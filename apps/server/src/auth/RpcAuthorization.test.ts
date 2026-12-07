@@ -50,6 +50,9 @@ describe("RPC authorization scopes", () => {
       WS_METHODS.managedDesktopAvailability,
       WS_METHODS.managedDesktopList,
       WS_METHODS.managedDesktopCreate,
+      WS_METHODS.managedDesktopRename,
+      WS_METHODS.managedDesktopOptions,
+      WS_METHODS.managedDesktopBrowse,
       WS_METHODS.managedDesktopStart,
       WS_METHODS.managedDesktopStop,
       WS_METHODS.managedDesktopUpdate,
@@ -69,6 +72,16 @@ describe("RPC authorization scopes", () => {
       AuthAccessWriteScope,
       AuthEnvironmentMaintainScope,
     ]);
+  });
+
+  it("requires host command authority for new mounts, devices, and image sources", () => {
+    for (const method of [WS_METHODS.managedDesktopCreate, WS_METHODS.managedDesktopUpdate]) {
+      expect(clientRpcRequiredScopes(method, { configuration: {} })).toEqual([
+        AuthAccessWriteScope,
+        AuthEnvironmentMaintainScope,
+        AuthTerminalOperateScope,
+      ]);
+    }
   });
 
   it("keeps webhook delivery logs, which hold request bodies, behind operate scope", () => {
@@ -192,6 +205,46 @@ describe("RPC scope middleware", () => {
     }),
   );
 });
+
+it.effect(
+  "guards desktop host browsing and inventory as read-only RPCs requiring host authority",
+  () =>
+    Effect.gen(function* () {
+      const tested = [WS_METHODS.managedDesktopOptions, WS_METHODS.managedDesktopBrowse] as const;
+      const group = WsRpcGroup.omit(
+        ...[...WsRpcGroup.requests.keys()].filter(
+          (tag): tag is Exclude<keyof typeof RPC_REQUIRED_SCOPES, (typeof tested)[number]> =>
+            !(tested as ReadonlyArray<string>).includes(tag),
+        ),
+      );
+      const options = { localImages: [], capabilities: [] };
+      const listing = { directory: "/", parent: null, entries: [] };
+      const handlers = Layer.mergeAll(
+        group.toLayerHandler(WS_METHODS.managedDesktopOptions, () => Effect.succeed(options)),
+        group.toLayerHandler(WS_METHODS.managedDesktopBrowse, () => Effect.succeed(listing)),
+      );
+      const client = (scopes: Parameters<typeof RpcAuthorization.layer>[0]) =>
+        RpcTest.makeClient(group).pipe(
+          Effect.provide(Layer.merge(handlers, RpcAuthorization.layer(scopes))),
+        );
+      const scopes = [AuthAccessWriteScope, AuthEnvironmentMaintainScope];
+      const narrow = yield* client(scopes);
+      const denied = yield* Effect.all([
+        narrow[WS_METHODS.managedDesktopOptions]({}).pipe(Effect.flip),
+        narrow[WS_METHODS.managedDesktopBrowse]({}).pipe(Effect.flip),
+      ]);
+      for (const [index, method] of tested.entries()) {
+        expect(clientRpcRequiredScopes(method, {})).toEqual([]);
+        expect(denied[index]).toMatchObject({
+          _tag: "EnvironmentAuthorizationError",
+          requiredPermission: AuthTerminalOperateScope,
+        });
+      }
+      const owner = yield* client([...scopes, AuthTerminalOperateScope]);
+      expect(yield* owner[WS_METHODS.managedDesktopOptions]({})).toEqual(options);
+      expect(yield* owner[WS_METHODS.managedDesktopBrowse]({})).toEqual(listing);
+    }),
+);
 
 it.effect("allows issue reads but requires a source-control grant before commenting", () =>
   Effect.gen(function* () {

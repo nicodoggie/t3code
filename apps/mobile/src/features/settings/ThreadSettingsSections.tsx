@@ -62,7 +62,7 @@ export function SettingsLabsRouteScreen() {
           capability="containerizedDesktops"
           setting="containerizedDesktopsEnabled"
           description={gt(
-            "Create, start, and update desktop containers on this Linux host. Requires Docker and Linked environments. Turning this off leaves running desktops available.",
+            "Use desktop containers on this Linux host. Requires Docker and Linked environments. Turning this off hides the feature without stopping or deleting existing containers.",
           )}
         />
         <MachineBetaSection
