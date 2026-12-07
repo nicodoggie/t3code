@@ -112,11 +112,7 @@ it.effect.each([
       { _tag: "frame", data: frame, ack: Effect.void },
       { _tag: "frame", data: frame, ack: Effect.void },
     ]);
-    const browser = ServerBrowser.ServerBrowser.of({
-      clearProfile: () => Effect.void,
-      profileReporter: Effect.succeed(() => Effect.void),
-      openDownload: () => Effect.succeedNone,
-      answerFileChooser: () => Effect.succeed(false),
+    const browser = Layer.mock(ServerBrowser.ServerBrowser)({
       attachViewer: (input) =>
         Effect.sync(() => {
           attachments.push(input);
@@ -130,13 +126,9 @@ it.effect.each([
         }),
     });
     const services = yield* Layer.build(
-      HttpRouter.serve(
-        routeLayer.pipe(
-          Layer.provide(Layer.succeed(ServerBrowser.ServerBrowser, browser)),
-          Layer.provide(platformLayer),
-        ),
-        { disableListenLog: true },
-      ).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
+      HttpRouter.serve(routeLayer.pipe(Layer.provide(Layer.merge(browser, platformLayer))), {
+        disableListenLog: true,
+      }).pipe(Layer.provideMerge(NodeHttpServer.layerTest), Layer.provide(auth.layer)),
     );
     const server = Context.get(services, HttpServer.HttpServer);
     const origin = HttpServer.formatAddress(server.address).replace(/^http/, "ws");
