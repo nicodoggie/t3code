@@ -60,6 +60,15 @@ type Frame = Extract<ServerBrowser.ServerBrowserViewerOutput, { readonly _tag: "
 const isAck = (message: unknown) =>
   typeof message === "object" && message !== null && "type" in message && message.type === "ack";
 
+const isPause = (message: unknown) =>
+  typeof message === "object" && message !== null && "type" in message && message.type === "pause";
+
+const isResume = (message: unknown) =>
+  typeof message === "object" && message !== null && "type" in message && message.type === "resume";
+
+const isRelayedViewerControl = (message: unknown) =>
+  isAck(message) || isPause(message) || isResume(message);
+
 const parseMessage = (chunk: Uint8Array | string): unknown => {
   try {
     return JSON.parse(typeof chunk === "string" ? chunk : textDecoder.decode(chunk));
@@ -161,6 +170,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
     (principal?.canOperate ??
       session.scopes.includes(desktop ? AuthTerminalOperateScope : AuthPreviewOperateScope)) &&
     params.get("interactive") !== "false";
+  const paused = params.get("paused") === "true";
   if (!peerRoute && desktop && params.has("environmentId")) {
     const environment = yield* ServerEnvironment.ServerEnvironment;
     const target = params.get("environmentId")!;
@@ -172,7 +182,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       );
       const remoteUrl = new URL(`${peer.url}/ws`);
       remoteUrl.protocol = remoteUrl.protocol === "https:" ? "wss:" : "ws:";
-      for (const key of ["maxWidth", "maxHeight", "quality"]) {
+      for (const key of ["maxWidth", "maxHeight", "quality", "paused"]) {
         const value = params.get(key);
         if (value !== null) remoteUrl.searchParams.set(key, value);
       }
@@ -213,7 +223,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
               Effect.forEach(
                 chunks,
                 (chunk) =>
-                  canOperate || isAck(parseMessage(chunk))
+                  canOperate || isRelayedViewerControl(parseMessage(chunk))
                     ? remoteWriter.write(chunk)
                     : Effect.void,
                 { discard: true },
@@ -246,6 +256,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         maxWidth: intParam(params, "maxWidth", 1280, 7680),
         maxHeight: intParam(params, "maxHeight", 800, 4320),
         quality: intParam(params, "quality", DEFAULT_QUALITY, 100),
+        ...(paused ? { paused: true } : {}),
       };
       const { operatorId: _operatorId, ...previewOptions } = options;
       const attached = yield* (
@@ -290,6 +301,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       // it, so replies never queue behind stale images on a slow link. Only a link measured
       // as fast carries several unacked frames.
       const window = makePreviewFrameWindow();
+      let streamPaused = paused;
       let pending: Frame | null = null;
       // Chromium's ack for each unacked frame, or null once it has been released.
       const held: Array<Effect.Effect<void> | null> = [];
@@ -327,6 +339,9 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
         Effect.flatMap(([output, now]) => {
           switch (output._tag) {
             case "frame": {
+              if (streamPaused) {
+                return Effect.forkScoped(output.ack).pipe(Effect.asVoid);
+              }
               // A waiting frame is older, so a newer one replaces it and never follows it.
               const superseded = pending;
               const sending = window.canSend(now);
@@ -363,6 +378,16 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
       // Incoming messages share the session span; frame acknowledgements are frequent.
       const receive = Effect.fnUntraced(function* (chunk: Uint8Array | string) {
         const message = parseMessage(chunk);
+        if (isPause(message) || isResume(message)) {
+          const nextPaused = isPause(message);
+          streamPaused = nextPaused;
+          const dropped = nextPaused ? pending : null;
+          if (nextPaused) pending = null;
+          return yield* Effect.andThen(
+            dropped ? Effect.forkScoped(dropped.ack) : Effect.void,
+            viewer.setPaused(nextPaused).pipe(Effect.forkScoped, Effect.asVoid),
+          );
+        }
         // Ownership serializes actions in the service. Keep reading so dialog
         // replies and takeover can unblock an action already waiting on the page.
         if (!isAck(message))
@@ -371,7 +396,7 @@ const makeHandler = Effect.fnUntraced(function* (browser: ServerBrowser.ServerBr
             : Effect.void;
         const now = yield* Clock.currentTimeMillis;
         const ack = window.acked(now) === "frame" ? held.shift() : null;
-        const next = window.canSend(now) ? pending : null;
+        const next = !streamPaused && window.canSend(now) ? pending : null;
         if (next !== null) pending = null;
         // Forked: Chromium acks are paced and must not hold up input.
         return yield* Effect.andThen(

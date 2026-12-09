@@ -1,4 +1,6 @@
 {
+  "20bcb51b72f81d18": "Charger quand même",
+  "ff043b6f11a3c75e": "Ce fichier est trop volumineux pour être prévisualisé.",
   "1cddd78588e82fc5": "Discussions",
   "b6bcd5a674924f68": "Pull requests",
   "fa6d4078ba835d1f": "Tickets",
@@ -324,6 +326,17 @@
   "79be67c8885af022": "Se reconnecter",
   "d3525873a1d4f72a": "Nouvel onglet",
   "25ac3bfd75b701a9": ["Nouvel appareil connecté à ", ["environment"]],
+  "eafabd7f251f7a5b": [
+    "Nouvel appareil connecté à ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environnement"],
+        "other": [["count"], " environnements"]
+      }
+    ]
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " s’est connecté via ",
@@ -342,6 +355,25 @@
     " via ",
     ["product"],
     ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur cet ordinateur."
+  ],
+  "264a434905bff2fe": [
+    ["device"],
+    " s’est connecté via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur chaque ordinateur."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " appareil s’est connecté"],
+        "other": [["count"], " appareils se sont connectés"]
+      }
+    ],
+    " via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur chaque ordinateur."
   ],
   "1b724aa461039271": "Refuser",
   "24cb27df6ff1c9fc": "Approuver",
@@ -445,11 +477,6 @@
   "af8f2a96e9672196": [["error"], " Enregistrez le ZIP pour l’ouvrir dans une autre app."],
   "7fcd2323ff2d0db8": "Il est peut-être incomplet ou endommagé. Enregistrez le ZIP pour l’ouvrir dans une autre app.",
   "c93f1b3dfbe58a92": "Trop volumineux pour être parcouru ici",
-  "c1d2d725cc63205d": [
-    "Le parcours fonctionne jusqu’à ",
-    ["size"],
-    ". Enregistrez le ZIP pour l’ouvrir dans une autre app."
-  ],
   "b401dc3c2f7e61bb": "Impossible de télécharger ce ZIP",
   "8c18fd07bd45995d": "Vérifiez la connexion à cet environnement et réessayez.",
   "da7046455e7d4ecb": "Ouverture du ZIP...",
@@ -550,6 +577,8 @@
     ]
   ],
   "1c4e9b198e796a3b": "Liste",
+  "ec7b0cdfbad3781b": "Recherches récentes",
+  "864ca44018ff0359": "Effacer l'historique de recherche",
   "9b5fb6b0463a9e37": "Environnement",
   "51bac5d7ec223674": "Tous les environnements",
   "e5680bbaf9f83c44": "Projet",
@@ -638,22 +667,37 @@
   ],
   "1f2a2df3d9d79339": [["section"], " (", ["count"], ")"],
   "d5b0e09ba936e07b": "En cours",
-  "eb9aaa1c6dc69dd7": [["label"], " (", ["count"], ")"],
+  "9d9449dceadb1b2c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Afficher ", ["count"], " de plus"],
+        "other": ["Afficher ", ["count"], " de plus"]
+      }
+    ]
+  ],
   "9b51a3499fc09585": "Personnalisé…",
+  "9f6b439458af058c": "Connexion",
+  "6709f3d2bb833134": "Reconnexion",
+  "7ca97056e5a14fad": "Hors ligne",
   "eaea9892f463184a": "Approbation",
   "6e1d559a3856612e": "Réponse",
   "9c1bd163f5d267d7": "Demande",
+  "a7c7e020c4e22e3b": "Configuration",
+  "a64bf8a49e0b84ca": "En cours",
+  "9842880493c5d4b3": "En attente",
   "9a8534c8e2ca9b28": "Limité",
+  "ceaaa8a697aee9fd": "Objectif",
   "52faf41995975ee3": "Terminé",
   "b5c3f1ccd2e94ddb": "Vous :",
   "94b8ad6efba40687": "Agent :",
-  "ceaaa8a697aee9fd": "Objectif",
+  "3b5b5a99c61ce092": "Réveillé",
   "1afc6188772d29dd": "Impossible de reporter le fil",
   "feb74aaaa671c005": "Cette heure de report est passée. Choisissez-en une autre.",
   "ac0e7f48d9a9bd7e": "Reporter",
   "b457763e63509c34": ["Choisir quand reporter ", ["title"]],
   "ec4f6e28432c3506": "Reporter jusqu’à",
-  "3b5b5a99c61ce092": "Réveillé",
   "d49a2e7210b8429e": "Archiver",
   "b824dc7196e552ef": ["Archiver ", ["title"]],
   "9a51a5f0242574c1": "Réveiller",
@@ -853,6 +897,7 @@
   "255cee0e782b345c": "Nouveau fil dans…",
   "a98430e73239726f": "Ajouter un projet",
   "534ca1f3a56c84db": "Ouvrir les paramètres",
+  "0e3278a840d97202": "Lignes des fils",
   "03bc8a7318d5c286": "Gérer les environnements",
   "c1d65ff684515b18": "Tâches planifiées",
   "6c6f3fe0e66aed59": "Utilisation",
@@ -2173,7 +2218,6 @@
   "82d9625338708d43": "Ouvrir les Réglages",
   "01b45ad6a6f25940": "Code QR non valide",
   "67fd501fd7aa6a46": "Le code QR scanné n’a pas été reconnu.",
-  "9f6b439458af058c": "Connexion",
   "43f4881f5172b3f8": "Touchez pour scanner",
   "fe7ed9a799b19956": [
     "Scannez le code de ",
@@ -2317,8 +2361,6 @@
     ["product"],
     ". Les détails du tunnel se mettent à jour automatiquement."
   ],
-  "4511b9ef8154582f": "Libellé",
-  "85ef3a0deeaf2ece": "Mon MacBook",
   "cecfa113874fcc15": "Disponible · Relais en ligne",
   "f2435b5aff67d882": "Le relais est hors ligne.",
   "8c90379238e33099": "Disponible · Vérification du statut du relais...",
@@ -2864,12 +2906,26 @@
   "11cb5459b77fda28": "code size",
   "561e086ad1cd4960": "coupure des mots",
   "77072a4b6cb262b4": "terminal size",
-  "0e3278a840d97202": "Lignes des fils",
   "66e03177c1329f70": "liste des fils",
+  "3e329da54aafd2e2": "personnaliser",
+  "0e1cd5ee92d5ed0c": "disposition",
   "408d9b5a26f442ea": "row layout",
+  "35434155d8f79898": "barre latérale",
+  "632bb9aa6f51568a": "carte",
+  "67a361bd7daa857e": "branche",
+  "b2be01ab9cd39f49": "worktree",
+  "b3fbb70881591bcc": "nom du projet",
+  "e4a4479ddf39a081": "environnement",
+  "49e19ccac406b144": "machine",
+  "9bc8966d1eed635d": "pull request",
+  "58482cb7c4347e82": "tickets",
+  "951f03c1893551ea": "fournisseur",
+  "b11b50911cfd025d": "agents",
+  "517bce632fda3004": "sous-agents",
+  "362e364a5e90281f": "spacer",
+  "543dbea675886ae9": "masquer",
   "4b115c9985529af1": "hauteur de ligne",
   "a767e7723bf50c59": "density",
-  "362e364a5e90281f": "spacer",
   "b8bb7c3bbe8631d1": "Onglets de navigation",
   "ee30bebc98b8ed97": "tab bar",
   "caca33642c7a381d": "ordre des onglets",
@@ -2915,7 +2971,6 @@
   "0be5e0749250664d": "crédits d’agent",
   "2afe441fe47f1267": "branche par défaut",
   "3a572375d74f0cb9": "pull automatique",
-  "b2be01ab9cd39f49": "worktree",
   "5db0520e5047df6e": "nommage des branches",
   "99bb2928628f0d6e": "préfixe de branche",
   "e1bf0806ee9ffbe2": "sous-modules",
@@ -3067,16 +3122,17 @@
   "0406a08168fb1f93": "Milieu",
   "a115c2a37255cde3": "Bas",
   "8675caa4e8cd50ba": "Masqué",
-  "982f001ae8ae0e6c": "Ajouter des workflows dynamiques à l’app mobile",
+  "21a55baa48b25330": "Station de travail",
   "13bd2f6aaa42b18b": "Mac du studio",
-  "a8c4fb20a2f35c12": "Corriger la vérification de déploiement instable",
-  "0a1c9427cbd01f9d": "Petite question sur la barre latérale",
+  "a5a2854d7f3271de": "Aléatoire",
   "14860e8cd952d1ca": "Move left",
   "fd3cae74f96bbb15": "Move right",
   "5494c0c76b288c83": ["Move to ", ["line"]],
   "a5c5e9a93731c110": "Remove spacer",
   "6f46d1e4a4a928c3": "Hide",
   "a13bc493a12e15a3": "Aperçu",
+  "5ad5aa4104cfe16f": "Plusieurs environnements",
+  "0d53796ea75b937d": "Un environnement",
   "c68cec0232ee1b47": "Layout",
   "3148c58704cd8838": "Tap any item to move it between lines, reorder it, or change its style.",
   "847b42ce4976b73a": "No hidden items",
@@ -3457,6 +3513,7 @@
   "6cd96f5df77bdddd": "en dessous du rythme",
   "0d005f86cce397b6": "Ce fournisseur ne signale pas de limites actuellement.",
   "809a44f7d19a7a67": "Gérer l’utilisation",
+  "6742616f8bdf1698": ["Fork de ", ["title"]],
   "df92dd799e6892c1": "Impossible de confirmer la duplication",
   "56ecc44609d48e5f": "Reconnectez-vous et vérifiez la liste des fils avant de réessayer.",
   "99cecd2c46bc6ed7": "Fil dupliqué",
@@ -3789,6 +3846,7 @@
     ]
   ],
   "62f99ca5873199c0": [["open"], " ouvertes · ", ["linked"], " associées"],
+  "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
   "6e1ce29c65b7790b": [
     [
       "count",
@@ -7028,6 +7086,7 @@
   "064952735a6b1186": "Espacement",
   "671bbeb40c37e051": "Ajouter des workflows dynamiques à l’app mobile",
   "2e109cbe2e177777": "Petite question sur la barre latérale",
+  "a8c4fb20a2f35c12": "Corriger la vérification de déploiement instable",
   "d55514f06c3526dd": "Renommer les sections des paramètres",
   "5a71c832489d5820": "Accélérer le cache de build",
   "b069ded57ef01684": "Relire les textes d’accueil",
@@ -7239,7 +7298,6 @@
   "9e0bfb0117e752dd": "L’URL de l’environnement n’est pas valide.",
   "78b74c9039fcde9a": "Seuls les environnements bearer enregistrés peuvent être modifiés.",
   "3aebd53b885b54da": "Les identifiants bearer enregistrés ne sont pas disponibles.",
-  "91944040850cf263": "Le libellé de l’environnement ne peut pas être vide.",
   "b621c5f18bf15dbe": [
     "Mettez à jour T3 Code sur ",
     ["host"],
@@ -7247,7 +7305,6 @@
   ],
   "eb5348123c451d7e": [["host"], " n’est pas revenu sur une version compatible de T3 Code."],
   "967e098b5f1cd486": "Disponible",
-  "7ca97056e5a14fad": "Hors ligne",
   "e5178e2feb17b236": "Connexion...",
   "fc6c336587b4276a": "En attente d’approbation sur l’hôte",
   "ad23f0f364e5ddc1": ["Échec de la connexion. Reconnexion... Raison : ", ["error"]],
@@ -7265,7 +7322,6 @@
     ", déjà enregistré. Ajoutez-la plutôt comme route depuis les paramètres de cet environnement."
   ],
   "dbd54874f8c4c135": "L’ordre des routes doit lister chaque route enregistrée une seule fois.",
-  "29c315e16c5b92cc": "Les environnements T3 Connect ne peuvent pas être renommés ici.",
   "35ae3cbd471897be": [
     "Le profil de connexion ",
     ["connectionId"],
@@ -7759,12 +7815,6 @@
       }
     ]
   ],
-  "050f6c11dca95c9c": "Activez Bureaux conteneurisés dans Paramètres → Labs sur cet hôte.",
-  "29089fd551e31800": "Activez Environnements liés dans Paramètres → Labs sur cet hôte.",
-  "310ca3088c4a48ea": "Les conteneurs de bureau nécessitent un hôte Linux.",
-  "956f7b23e87d10f8": "Docker n’est pas disponible sur cet hôte.",
-  "662e83df036dc0da": "Construisez d’abord l’image du conteneur de bureau T3 sur cet hôte.",
-  "083ffd4fda862ca8": "Les fichiers du conteneur de bureau manquent dans cette installation de T3.",
   "a338ec1b5745c745": [["count"], " s"],
   "416268289fa2ef0f": [["count"], " min"],
   "87bf9917a9349f91": [["hours"], " h ", ["minutes"], " min"],
@@ -8185,7 +8235,6 @@
   "89e943b7b71b1bef": "Cette connexion n’a pas accès aux diagnostics et à l’utilisation.",
   "9f57a1daf0a75a15": "Historique de sessions et connexion",
   "a8c1a1e41c6653b5": "Base de données d’utilisation et clé Go",
-  "a3bf51268bc1a6eb": "Historique de conversations",
   "38d3b175ee996092": "Utilisation du compte depuis Cursor",
   "991b6ef93df44316": "Historique de sessions",
   "ffe2543835965fb9": ["Mise à jour de ", ["provider"], "…"],
@@ -10332,7 +10381,6 @@
   "cf063d4a1ffd5c6e": "Avec ce commentaire, le message est trop long pour être envoyé. Raccourcissez-le pour enregistrer et fermer.",
   "359a378d204fef31": "Dev",
   "5d4dcc8a1fbee6bf": "Preview",
-  "11d80d67a8861a8c": "Bêta",
   "72204cfcf2944f48": "Surface de contrôle mobile pour vos environnements de développement actifs",
   "4dff75c6cde64b6e": "T3 Code, Conversations",
   "fef8fba3d31d6e90": ["Relancer l’envoi de ", ["name"]],
@@ -11005,9 +11053,6 @@
   "f85063dff043ecce": ["Adresse ", ["url"], ". Afficher les commandes du navigateur"],
   "c2e9b932ea44799a": "Quitter l’image dans l’image",
   "ae2afe28c1d8d481": "Image dans l’image",
-  "06f92d9b2647ab39": "Human control pauses desktop automation. Releasing control keeps your desktop edits.",
-  "b79f220b7cb6be12": "Desktop unavailable. Check your connection and access.",
-  "d4019fd32b8629a8": "This environment has no desktop available.",
   "ca6caf15eddf0fb3": "L’envoi a été refusé.",
   "1e1462aa94650d01": "Impossible d’enregistrer le téléchargement",
   "e0dba26c06830eb7": "Choisir des fichiers",
@@ -11071,45 +11116,12 @@
   "df5bf028621064e9": "L’URL du relais n’est pas configurée.",
   "73aa965230811f18": "Impossible de charger l’ID de l’appareil mobile.",
   "aecb67f22b3e24ad": ["Impossible de charger l’ID de l’appareil mobile : ", ["detail"]],
-  "1753c55245a30b4c": "Créez un conteneur de bureau sur un hôte Linux. T3 Code le lie automatiquement.",
-  "f1b07a8adbcc7092": "Aucun hôte Linux n’est connecté.",
-  "d6df0540d59315e4": "Impossible de créer le conteneur de bureau. Vérifiez les bureaux gérés sur cet hôte avant de réessayer.",
   "4bd35765a78a3771": ["Gérer ", ["environment"]],
   "35d3aee0a3844ea9": ["Retirer ", ["environment"], " de cet appareil"],
   "6e83fbbb615c4c51": "Appuyez longuement pour retirer de cet appareil",
   "607d719bf7cd6933": ["Activer ", ["environment"]],
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
-  "eafabd7f251f7a5b": [
-    "Nouvel appareil connecté à ",
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " environnement"],
-        "other": [["count"], " environnements"]
-      }
-    ]
-  ],
-  "264a434905bff2fe": [
-    ["device"],
-    " s’est connecté via ",
-    ["product"],
-    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur chaque ordinateur."
-  ],
-  "6d9f3fb9c7f97392": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " appareil s’est connecté"],
-        "other": [["count"], " appareils se sont connectés"]
-      }
-    ],
-    " via ",
-    ["product"],
-    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur chaque ordinateur."
-  ],
   "30da3cd3e5597bc9": "À essayer",
   "561f8e3097bf9636": ["Réduire les détails de ", ["environment"]],
   "e3bd74271920fc48": ["Développer les détails de ", ["environment"]],
@@ -11120,7 +11132,6 @@
   "ce40c21be0818962": "Copie l’ID de trace",
   "c084c4ddc415080e": ["Copier l’ID de trace ", ["traceId"]],
   "5cfe84c84ebab779": ["Se connecter à ", ["environment"]],
-  "03130d129275cdf2": "Conteneur de bureau",
   "063bcb497a48e505": [
     "Créez un code d’appairage sur ",
     ["environment"],
@@ -11182,7 +11193,6 @@
     ]
   ],
   "b76bd86598f18228": "Joignable",
-  "1db303bf52f93f27": "Open desktop",
   "4c6b2d924da2c94d": "Aucun environnement connecté pour l’instant.",
   "28494052dfb4647a": [
     "Touchez ",
@@ -11204,7 +11214,6 @@
   "db1e3734340dd332": "Impossible d’enregistrer l’autorisation de routage des pull requests",
   "f7b7925a1f069786": "Réessayez avant de quitter cet écran.",
   "126e9cbfa92cec84": "Choisissez les environnements auxquels vous faites confiance pour partager les données des PR et utiliser l’accès à la gestion de versions des uns et des autres. Activez les deux environnements. Ne s’applique qu’à ce client.",
-  "6709f3d2bb833134": "Reconnexion",
   "98ea6718b81be04d": ["Les autorisations ont changé pour ", ["environment"]],
   "84e3d9146dd3e79f": "Cette connexion utilise encore les anciennes autorisations ; certaines actions peuvent donc ne plus être disponibles. Appairez-la à nouveau avec un nouveau lien qui a les autorisations nécessaires.",
   "c3aeaa45820bf6e8": "Compris",
@@ -11343,8 +11352,6 @@
   "002002033d8524aa": ["« ", ["title"], " » sera supprimé."],
   "1abf6226cbbaa6cb": "Abandonner",
   "12a912f709be37d3": "La tâche en attente n’a pas pu être supprimée.",
-  "ec7b0cdfbad3781b": "Recherches récentes",
-  "864ca44018ff0359": "Effacer l'historique de recherche",
   "6a66deb361123960": "Publication du commentaire",
   "75a44bdd14d5f8f2": "Commenter",
   "77a81425efc4d055": "Visibilité du commentaire",
@@ -11930,89 +11937,6 @@
   "3d4be11b053efa4a": ["Route ", ["position"], " sur ", ["count"]],
   "ebecc712208e02ad": [["address"], " · trouvée automatiquement"],
   "369d06ab8037283f": "S’applique à la route marquée Utilisée. Les autres routes peuvent avoir des autorisations différentes et n’ont pas été vérifiées.",
-  "37eecb1a918ce57b": ["Fichiers sur ", ["host"]],
-  "af04ab117ac21064": "Dossier sur l’hôte",
-  "8f382ebda38a3688": "Aller au dossier",
-  "27646098dce01ee8": "Dossier parent",
-  "02d0f3407c7dad03": "Sélectionner ce dossier",
-  "1ddc276cc88cb5f9": "Dossier",
-  "191d679d77d4fa30": "Fichier",
-  "7e08853a25f59a7b": "Fermer le sélecteur de fichiers",
-  "b8b7b6153a2be9d8": "La recréation du bureau interrompt les processus en cours et entraîne la perte des modifications non enregistrées dans l’interface graphique. L’identifiant du bureau et les données du dossier personnel sont conservés.",
-  "c528ddcf966d8631": "N’accordez l’accès à l’hôte que si vous faites confiance aux chemins et aux autorisations. Ces chemins et autorisations s’appliquent à l’hôte sélectionné, pas à votre téléphone.",
-  "ba80c22c0842940a": "Recréer le bureau ?",
-  "a0622a6d973213f8": "Confirmer l’accès à l’hôte",
-  "540170dab59a2a9b": [
-    "Hôte : ",
-    ["host"],
-    "\n",
-    ["warning"],
-    "\nConfiguration demandée :\n",
-    ["configuration"]
-  ],
-  "3bb3ab462d53c8ba": "Recréer le bureau",
-  "9d4bbed3902b1f77": "Create desktop",
-  "1208e14ea2d5403b": ["Hôte propriétaire : ", ["host"]],
-  "e1bc3a2f8022fcd1": "Nom du bureau",
-  "2e17734a85b92cec": "Image du bureau",
-  "f14cc83caaff961a": "Image compatible par défaut",
-  "922c500a4b9d2bf6": "Image installée sur l’hôte",
-  "a1595f8a7529cca8": "Image d’un registre public",
-  "baa0466115176250": "Dockerfile sur l’hôte",
-  "b823d247e1503981": "Images installées",
-  "7b7b01094bd563ce": "Aucune image compatible n’est installée.",
-  "b1e932ae4dd2fd1a": "Actualiser la liste des images",
-  "d169ded4993a7f49": "Référence de l’image publique (tag ou digest)",
-  "7dccea8f6ce2818b": "Chemin du Dockerfile sur l’hôte",
-  "5424fe88f048c689": "Choisir un Dockerfile sur l’hôte",
-  "b346b06980535504": "Contexte de construction sur l’hôte",
-  "8b2e296fc13ed3d7": "Choisir le contexte de construction sur l’hôte",
-  "e11fa422e8a90cbd": "Masquer l’accès avancé à l’hôte",
-  "9c2c610f6fa2e2f7": "Accès avancé à l’hôte",
-  "b30f6beb06166e04": "N’accordez l’accès qu’à des chemins exacts. Les autorisations des périphériques ne donnent accès à aucun groupe et n’accordent aucune capacité.",
-  "534e45091a729d58": "Source du montage bind sur l’hôte",
-  "3c25897ab498e0df": "Choisir la source du montage bind sur l’hôte",
-  "69b42389a78e16d5": "Destination du montage bind dans le bureau",
-  "8137dc6c0209ec12": "Montage bind en lecture seule",
-  "b6ba0d9c3d303f04": "Retirer le montage bind",
-  "c388ef3520618336": "Ajouter un montage bind",
-  "2ae303b71b111d25": "Chemin exact du périphérique sur l’hôte",
-  "bc20c7bb0d3b154c": "Destination du périphérique dans le bureau",
-  "207968c225039e67": "Lire les données du périphérique (r)",
-  "589bf6f440893dae": "Écrire sur le périphérique (w)",
-  "653765b8fc5c821e": "Créer des nœuds de périphérique (m)",
-  "6d5f3501b5193f32": "Retirer le périphérique",
-  "d18ab6a65becbb16": "Ajouter une association de périphérique",
-  "f1e1a18cffa8a7d8": "Identifiants numériques des groupes supplémentaires (séparés par des virgules)",
-  "08e96edba09e2c91": "Saisissez jusqu’à 16 identifiants numériques de groupe compris entre 1 et 4294967294.",
-  "0618dd9a392e0655": "Capacités autorisées",
-  "1352a6a97ae486e0": "Chargement des options de l’hôte…",
-  "fe47ada2ab0bd661": "La configuration personnalisée nécessite les droits de propriétaire et l’autorisation de gérer les processus. Le bureau par défaut reste disponible.",
-  "b7edaa42bac358e9": "Revérifier les prérequis",
-  "793cae4dde000ee3": "Appliquer et recréer le bureau",
-  "1b4a83b09412db25": "Renommer sans redémarrer",
-  "5f2cf4cb9d9fdea7": "Managed desktop operation failed. Refresh and try again.",
-  "61aa6427e906d48f": "Managed desktops",
-  "cd956f2f0deb5309": "Créez ou modifiez un bureau nommé sur cet hôte Linux avec Docker. Les images personnalisées doivent prendre en charge les bureaux T3 Code.",
-  "3d94e78455b6dc0f": "Loading prerequisites…",
-  "a317069e729e330f": "Home data is retained. Start restores the desktop, or request removal to delete the data.",
-  "b796ae444e37f321": [
-    "Lifecycle: ",
-    ["state"],
-    "; container: ",
-    ["container"],
-    "; link: ",
-    ["link"]
-  ],
-  "4741c7fb08bf52a3": "Start desktop",
-  "9e99835940910f9d": "Stop desktop",
-  "4633759c605c1683": "Modifier et recréer le bureau",
-  "547745a23110fffb": "Cancel removal",
-  "067d5ab4957c1e57": "Remove and retain home data",
-  "1d418445beac0a06": "Remove and retain home data? This removes the managed desktop and its link.",
-  "314ea56e9f131d70": "Remove and delete home data",
-  "5224ea0cffd2aff7": "Remove and delete home data? This removes the managed desktop and its link.",
-  "86c307a196778675": "Request removal",
   "27466aeeff56956a": ["Mettre à jour ", ["environment"], " ?"],
   "c3e3275eb18a9258": [
     "Installer ",
@@ -12231,10 +12155,7 @@
     " et ne peuvent pas être modifiés ici."
   ],
   "ce2136b36f87b655": "Connectez cet environnement pour modifier ses paramètres.",
-  "21a55baa48b25330": "Station de travail",
-  "a5a2854d7f3271de": "Aléatoire",
-  "5ad5aa4104cfe16f": "Plusieurs environnements",
-  "0d53796ea75b937d": "Un environnement",
+  "982f001ae8ae0e6c": "Ajouter des workflows dynamiques à l’app mobile",
   "1b3952af39e1aec8": "Disposition",
   "68e78f511158f38e": "Maintenez un élément pour le faire glisser vers une autre ligne, ou vers Masqué pour le masquer. Touchez le titre, Branche ou Environnement pour changer son affichage. Le statut d’un fil, comme En cours ou Terminé, s’affiche à la place de son heure. Si l’heure est masquée, le statut reste à la fin de la ligne du haut.",
   "6229a06c98d4204f": "Même hauteur",
@@ -12270,8 +12191,6 @@
   "1c86fec6cd534e04": ["Déplacer ", ["item"], " plus tard"],
   "7a9aecbb0df4bf6b": ["Déplacer ", ["item"], " vers ", ["line"]],
   "2c1b72057929c0eb": ["Retirer ", ["item"]],
-  "fa37df3fddba5215": "Bureaux conteneurisés",
-  "e625783c40a5d950": "Utilisez des conteneurs de bureau sur cet hôte Linux. Nécessite Docker et des environnements liés. Désactiver cette option masque la fonctionnalité sans arrêter ni supprimer les conteneurs existants.",
   "c8c52fccfab3ed12": "Jours d’inactivité",
   "bd1801b4c1402c9f": "Les valeurs par défaut de clôture automatique diffèrent",
   "a39859173ceced06": "Regroupe les fils en cours et en surveillance dans une section En cours. Ils reviennent en haut de la liste quand ils ont besoin de vous. Tant que l’option est activée, les fils actifs sont triés par date et ne peuvent pas être déplacés.",
@@ -12324,20 +12243,6 @@
   "fd51ab16d2e59566": "commandes modifications recherches",
   "e80fbd234b8cb902": "journal de travail",
   "3f9292c8eec80d91": "réponses finales uniquement",
-  "3e329da54aafd2e2": "personnaliser",
-  "0e1cd5ee92d5ed0c": "disposition",
-  "35434155d8f79898": "barre latérale",
-  "632bb9aa6f51568a": "carte",
-  "67a361bd7daa857e": "branche",
-  "b3fbb70881591bcc": "nom du projet",
-  "e4a4479ddf39a081": "environnement",
-  "49e19ccac406b144": "machine",
-  "9bc8966d1eed635d": "pull request",
-  "58482cb7c4347e82": "tickets",
-  "951f03c1893551ea": "fournisseur",
-  "b11b50911cfd025d": "agents",
-  "517bce632fda3004": "sous-agents",
-  "543dbea675886ae9": "masquer",
   "6bf89f76f3c14957": "onglets",
   "7dfe676a6cb0b4da": "réordonner",
   "de082c52595ec918": "masquer les onglets",
@@ -12754,9 +12659,6 @@
   ],
   "3c7d6219554ab7dc": "Trop de pièces jointes.",
   "7a107d22578ec4fd": ["Référence de ", ["label"], " dans ", ["source"]],
-  "2eadbb497e231c98": "Conteneurs de bureau liés",
-  "99428d9f2a8aa606": ["Conteneur de bureau ", ["id"]],
-  "8497b09c3293c6db": [["desktop"], " via ", ["host"]],
   "6de8e51516a62beb": ["Arrêt du workflow ", ["label"]],
   "008cfd4cecc13fd4": ["Arrêter le workflow ", ["label"]],
   "c601a451642efad7": ["Arrêt de l’agent ", ["label"]],
@@ -12830,7 +12732,6 @@
   "c37f986818531665": "Modifier le message en attente",
   "de5331276861cb54": "Copier le message",
   "afe99176d9110617": "Créer un fork depuis cette réponse",
-  "6742616f8bdf1698": ["Fork de ", ["title"]],
   "5280dada1f877583": "Partager la réponse",
   "da64789fe051c23a": "Fichier",
   "bd1803359fc85c16": "La pièce jointe n’a pas pu être ouverte.",
@@ -12874,7 +12775,6 @@
   "a87c05459518cd4a": "Un message attend encore d’être envoyé depuis cet appareil. Envoyez-le ou supprimez-le d’abord.",
   "7fa8a4d836b4d075": "Cette machine n’a aucune machine associée. Associez-en une dans les Paramètres de l’app de bureau ou du web.",
   "195408eb265c7db4": "Fermer les fichiers",
-  "e24e37b097fc521a": ["Ouvrir dans ", ["editor"]],
   "895fa5806e9d7771": ["Audio · ", ["size"]],
   "b25c8e5689b78802": "Audio",
   "86fd51626c947328": "Mettre l’audio en pause",
@@ -13054,9 +12954,6 @@
   "fcbb0fb807f28ffe": "Afficher le compte du fournisseur",
   "ee1504893044fff8": "Agrandir le fil",
   "97ef817cf428fd96": "Fermer le fil",
-  "a7c7e020c4e22e3b": "Configuration",
-  "a64bf8a49e0b84ca": "En cours",
-  "9842880493c5d4b3": "En attente",
   "d6b473a058bd2034": [
     [
       "count",
@@ -13095,16 +12992,6 @@
   "09c38219cc596953": "Développe les fils clos.",
   "e7de49df44a55333": "Abandonner",
   "4eee0e126aaba815": "Ignorer la notification Réveillé",
-  "9d9449dceadb1b2c": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Afficher ", ["count"], " de plus"],
-        "other": ["Afficher ", ["count"], " de plus"]
-      }
-    ]
-  ],
   "2901319785f41e37": ["Supprimer ", ["title"]],
   "6ca37631ec036fbf": "Ouvre le brouillon dans la zone de saisie de nouvelle tâche. Balayez vers la gauche pour le supprimer.",
   "2e185af8a72e4ed3": "Envoyée dès que l’environnement se reconnecte. Ouvre la tâche pour la modifier. Balayez vers la gauche pour la supprimer.",
@@ -13685,5 +13572,483 @@
   "1ab119761e56e578": "Définit les apparences claire et sombre",
   "24acaf6376f08666": ["Thème ", ["theme"]],
   "fc81bc22e1922b68": ["Apparence ", ["mode"]],
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "206e7ded56e57bd0": "Enregistré dans Photos",
+  "3ddbe29369a0f958": "La vidéo est trop volumineuse pour être partagée en tant que fichier",
+  "83eb023509d8d7e6": "Les vidéos de plus de 50 Mo ne peuvent pas être partagées directement. Enregistrez-la dans Photos ou partagez un lien temporaire (les destinataires doivent pouvoir accéder à ce serveur).",
+  "9c628cb3fde9da73": "Les vidéos de plus de 50 Mo ne peuvent pas être partagées directement. Enregistrez-la sur votre appareil ou partagez un lien temporaire (les destinataires doivent pouvoir accéder à ce serveur).",
+  "c8e72948aaef7156": "Enregistré",
+  "d7607321ec3bd1a8": "Enregistrer",
+  "5963543c7c6a2c47": "Retour haptique",
+  "b5db608b982cf547": "Haptique pendant la diffusion",
+  "83b0225b2d79b155": "Vibrer pendant la réception des réponses.",
+  "d10ff70f121a7296": "haptique",
+  "b81bb062c27f461b": "haptique pendant la diffusion",
+  "a1c25237e923958d": "vibration",
+  "0a118e17be80ac33": "vibrer",
+  "f86e7e678621647e": "Impossible d'ajouter la machine",
+  "8b883c038d6b98a6": "Impossible de refuser la machine",
+  "c8b8bfa02ce2575d": "Machines en attente d'ajout",
+  "9a4c4e1a10272353": [
+    "Indiqué : ",
+    ["platform"],
+    " ",
+    ["arch"],
+    ", ",
+    ["product"],
+    " ",
+    ["version"]
+  ],
+  "e126665a344fb619": ["Vu depuis ", ["observed"]],
+  "ae12614ead202764": ["Demandé ", ["time"]],
+  "7edc09b5a4d33940": "Ajoutez-la uniquement si la machine affiche ce code.",
+  "e302302d2510a1fc": "En attente de la connexion de la machine",
+  "b62ac288a6997417": "La clé de cette demande ne correspond pas. Refusez-la.",
+  "f574e91662aef3a8": "Refuser",
+  "01a419e11bbdf6df": "Ajouter la machine",
+  "60b223a4ed49fb07": "La clé de cette machine a changé. Actualisez et comparez à nouveau le code.",
+  "93cd1976850fed52": ["Le relais a refusé la demande de la machine (", ["reason"], ")."],
+  "2bd26446508bc312": "Cette demande de machine n'existe plus.",
+  "c68e969fff89a16e": "Cette demande de machine a déjà été traitée.",
+  "6fc38d4f0413a5d5": "Trop de machines attendent pour cette adresse.",
+  "ee5ae0984a30bebf": "Le chargement des demandes de machines a expiré.",
+  "d9496b9763a7f3b3": "L'ajout de la machine a expiré.",
+  "54466884913fc9fd": "Le refus de la machine a expiré.",
+  "3fee85a44fb6e14e": "Impossible de charger les demandes de machines.",
+  "56aab9a5adf8bd92": "Impossible de charger les demandes de machines :",
+  "64d07c90396d11ae": "Impossible d'ajouter la machine.",
+  "d94081fe7365f85b": "Impossible d'ajouter la machine :",
+  "a91876ba6f77c9da": "Impossible de refuser la machine.",
+  "9d4f6d521e23b390": "Impossible de refuser la machine :",
+  "92ec6fee3f2afee1": "Connectez-vous à T3 Connect avant d'ajouter ou de refuser une machine.",
+  "53d86c6c1d6bd54c": "Ajoutez-la uniquement si la machine affiche ce code.",
+  "ed5a32eddd489a9d": "En attente de la connexion de la machine",
+  "60886391b6fa0380": "La clé de cette demande ne correspond pas. Refusez-la.",
+  "305873990baf4738": "Regroupe les fils de la barre latérale dans des dossiers de projet. Les fils épinglés restent en haut, les fils reportés et clos restent sous les dossiers.",
+  "ccc1e5c173b087a2": "Barre latérale classique (regrouper par projet)",
+  "d8869422c5aa73ba": "barre latérale classique",
+  "389e6062b31e2e28": "regrouper par projet",
+  "d9de4536f5f3e2f0": "dossiers de projet",
+  "84efc629c189806a": [["project"], ", a besoin de vous"],
+  "0b27c2ea7684e0ce": [["project"], ", en échec"],
+  "14f5d6a341385b4b": [["project"], ", terminé"],
+  "330909a8f9f827e3": [["project"], ", en cours"],
+  "ef49c6f22f633457": "Épinglés",
+  "aeb972e11dbabcdc": "Autres environnements",
+  "58781dc210c29b9b": "Épingler",
+  "7e5ae6b7615b70f6": "Les environnements épinglés apparaissent en premier dans les sélecteurs d’environnement.",
+  "5ad6230195833b32": ["Désépingler ", ["environment"]],
+  "d386d27d93fd803a": ["Épingler ", ["environment"]],
+  "3f48a92617b7e6ce": "Épinglés",
+  "f505b62311ba6476": "Autres environnements",
+  "3b4b7b3a42fdd919": ["Désépingler ", ["title"]],
+  "d026e4c5624bd14c": ["Épingler ", ["title"]],
+  "efe351f7ec99eea8": "Impossible de lire cette réponse.",
+  "15dd6ee655517763": "Impossible de reprendre la lecture.",
+  "a64fc1719e73c34e": "Lire à partir d'ici",
+  "96596a9c1cf43dcc": "Impossible de lire à voix haute",
+  "728880184d08afe6": [["speed"], "×"],
+  "e8390228d598643b": "Lecture à voix haute",
+  "968670dbddfefcad": "Préparation de la voix",
+  "945aec5c9eb93728": "Mettre la lecture en pause",
+  "a5f0bcfda41e0b8c": "Reprendre la lecture",
+  "ee5965c6551e270b": "Aller au passage lu",
+  "da71f3e542e592d1": "Préparation de la lecture",
+  "93efe2d31392f93f": "En pause",
+  "1651b2b4470b3502": "Lecture à voix haute",
+  "49c5e715b09877f2": ["Vitesse de lecture : ", ["speed"], "×"],
+  "60170ec8d73e9796": "Vitesse de lecture",
+  "88e63f144acff25e": "Arrêter la lecture",
+  "912fdb97fe4427d7": "Annuler la génération vocale",
+  "09b131a81b2a523b": "Impossible de lancer la connexion avec OpenRouter. Réessayez.",
+  "02157f2744ed96c4": "OpenRouter n’a pas accepté cette connexion. Reconnectez-vous.",
+  "293d38ac52586556": "Impossible de joindre OpenRouter. Réessayez.",
+  "e395a22746810e5d": "Cette connexion OpenRouter a expiré. Reconnectez-vous.",
+  "f4abbd30baa9742f": "OpenRouter n’a pas accepté ce code. Reconnectez-vous.",
+  "3b93e2367d454a12": "Code d’OpenRouter",
+  "f7fb3d2fbe739eec": "Terminer",
+  "efe494823426a7f9": "Se reconnecter",
+  "fa06965dfd9ea0d0": "Se connecter avec OpenRouter",
+  "afbadb4e8f9cf280": "Terminez la connexion sur OpenRouter, puis revenez ici.",
+  "394673f8222519ae": "ou collez une clé d’API",
+  "e26f668651d90a25": "Impossible de charger les modèles vocaux. Vérifiez la connexion à l’environnement et la configuration du serveur vocal.",
+  "d36051f565e7adbe": "Impossible de télécharger le modèle. Vérifiez la connexion et l’espace disque de l’environnement.",
+  "0a75e07822f0a9dc": "Impossible de modifier le modèle. Réessayez.",
+  "60558c23fb38674e": [
+    ["environment"],
+    " n’a pas de clé d’API ",
+    ["company"],
+    ". Ajoutez-en une sous Clé d’API vocale."
+  ],
+  "8bdac2b9db9ce1c8": [
+    ["environment"],
+    " n’a pas de clé d’API ",
+    ["company"],
+    ". Demandez à un administrateur de cet environnement d’en ajouter une."
+  ],
+  "06b1ecea7b15828d": ["Lire les réponses à voix haute avec ", ["name"], " ?"],
+  "df21c22cb39ef294": [
+    "Les réponses que vous lisez sont envoyées à ",
+    ["company"],
+    " via ",
+    ["environment"],
+    ", qui facture sa clé d’API. La clé est partagée avec la dictée."
+  ],
+  "2c4482a559531ded": "Impossible de supprimer la clé d’API.",
+  "086ef2384b10a2f5": "Les fournisseurs hébergés reçoivent le texte via l’environnement sélectionné, utilisent la facturation d’API et partagent leurs clés avec la dictée. Un modèle local s’exécute sur cet environnement. La lecture s’arrête lorsque vous quittez le fil.",
+  "261386581f512a13": "Fournisseur vocal",
+  "38a217dd7e45602f": "Environnement indisponible",
+  "dae732e30148d98c": "Désactivé",
+  "16686b85fec51704": "Voix du système",
+  "1b2183fa95a0b204": [["provider"], " via ", ["environment"]],
+  "53e6bb4bce806746": "environnement indisponible",
+  "b4ce3aedbbaf7da7": "Modèle",
+  "0bd010593ad7eac7": "Choisir un modèle",
+  "19e2a9ff13a49122": "Voix",
+  "3a00471c7a24c9ca": "Par défaut",
+  "b971c34c2a6001c1": "Vitesse",
+  "ba2f91d150210d07": "Lecture en arrière-plan",
+  "06159fe223ae0433": "Ignorer les blocs de code",
+  "95be9183d2878d55": "Arrêter l’aperçu",
+  "92d17671e6a4dff8": "Lire l’aperçu",
+  "184c28e16922152d": "Voici T3 Code. La réponse de votre agent est prête à être lue à voix haute.",
+  "8ed56457c94b3078": "S’exécute sur l’environnement sélectionné : les réponses sont lues sans le quitter.",
+  "635dac88b4f0e978": ["Annuler le téléchargement de ", ["name"]],
+  "f3df412f1662e110": [["percent"], " % téléchargé"],
+  "693ea2b78c273b2a": "Installé",
+  "71c234bec79ffadf": "Synchronisation des mots",
+  "3c7e71927fd34fac": "Suit exactement chaque mot prononcé et commence la lecture pile au mot choisi. Sans elle, la surbrillance est estimée. Le modèle est réservé à un usage non commercial.",
+  "6824eba4ad58e35a": "Annuler le téléchargement de la synchronisation des mots",
+  "6914a3bab90407f8": "Supprimer le modèle de synchronisation des mots",
+  "b505803356e13d70": "Télécharger le modèle de synchronisation des mots",
+  "c35628263e6e2ba7": "Clé d’API vocale",
+  "c44bc64b55144f60": "Laissez vide pour continuer à utiliser la clé déjà enregistrée pour la dictée.",
+  "1aa522c85e766100": "Clé d’API de lecture à voix haute",
+  "c15ce71d3ff93003": "Impossible d’enregistrer la clé d’API.",
+  "0f1e41a02b11074e": "Supprimer la clé d’API partagée",
+  "822380c2ff0a8309": ["Supprimer la clé ", ["company"], " ?"],
+  "2f23198e53411826": [
+    "Toutes les personnes qui utilisent ",
+    ["company"],
+    " pour la dictée ou la lecture à voix haute sur ",
+    ["environment"],
+    " perdront l’accès."
+  ],
+  "3676d2dcea905d5c": "Sur un environnement",
+  "b41f90384de12038": ["Cloud via ", ["environment"]],
+  "5022f68899d7f68b": "Rechercher des modèles vocaux",
+  "191adbb054026bc0": "Voix de lecture à voix haute",
+  "95392c8b9041ca83": "Voix par défaut",
+  "97f5396b2104de65": "Rechercher des voix",
+  "419f24b0e03a8fc0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "Afficher la voix",
+        "other": ["Afficher les ", ["count"], " voix"]
+      }
+    ]
+  ],
+  "172bd168010e1783": "Aucun modèle vocal ne correspond.",
+  "15cf1e5f6faf65ee": "Aucune voix ne correspond.",
+  "2a2fa55f8a6965af": "Objectif",
+  "a49ef781dc54ea85": "Copier l’objectif",
+  "8a4854e7c82b6069": "Affiche l’objectif et l’utilisation",
+  "48be2e3b88eaa9d1": "Sélectionner",
+  "eef86042b35e9374": "Sélectionner des fils",
+  "e881e0167d419c25": [["title"], " (sélectionné)"],
+  "d94129ffe0e9924e": [["title"], " (non sélectionné)"],
+  "4155b76a259950e4": ["Clore (", ["count"], ")"],
+  "6b3182e820b112bf": ["Rouvrir (", ["count"], ")"],
+  "9880288bddc83b5a": ["Archiver (", ["count"], ")"],
+  "09c559484f1464e3": ["Reporter (", ["count"], ")"],
+  "28fac855eaafbc19": ["Réveiller (", ["count"], ")"],
+  "cf2eb95127c7b368": ["Épingler (", ["count"], ")"],
+  "b94750dcbef2bb4d": ["Désépingler (", ["count"], ")"],
+  "d5c00487eb087c4c": ["Régénérer les titres (", ["count"], ")"],
+  "d16419640330f989": "Régénérer les titres",
+  "0dd9c50df357f591": ["Marquer comme non lu (", ["count"], ")"],
+  "fc5b2a4b55f5fcc0": ["Supprimer (", ["count"], ")"],
+  "8738fbeb3a1cf5db": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " sélectionné"],
+        "other": [["count"], " sélectionnés"]
+      }
+    ]
+  ],
+  "80573729671bc914": "Annuler la sélection",
+  "f47d10ffa0b3695e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de clore ", ["count"], " fil"],
+        "other": ["Impossible de clore ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "039627a71a320b43": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de rouvrir ", ["count"], " fil"],
+        "other": ["Impossible de rouvrir ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "0d201fedf15c35be": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de reporter ", ["count"], " fil"],
+        "other": ["Impossible de reporter ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "767a48d6d8f93ee5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de réveiller ", ["count"], " fil"],
+        "other": ["Impossible de réveiller ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "589c51f650ba0b4d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible d’épingler ", ["count"], " fil"],
+        "other": ["Impossible d’épingler ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "0ed2ab439be022b6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de désépingler ", ["count"], " fil"],
+        "other": ["Impossible de désépingler ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "a7d31a790bc73175": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de régénérer ", ["count"], " titre"],
+        "other": ["Impossible de régénérer ", ["count"], " titres"]
+      }
+    ]
+  ],
+  "892bb98d33e1ccf2": "Le fil n’a pas pu être marqué comme non lu.",
+  "4c0c891c91aca1dd": "Impossible de marquer le fil comme non lu",
+  "a34a4a636f193311": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de marquer ", ["count"], " fil comme non lu"],
+        "other": ["Impossible de marquer ", ["count"], " fils comme non lus"]
+      }
+    ]
+  ],
+  "34967004640915a5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible d’archiver ", ["count"], " fil"],
+        "other": ["Impossible d’archiver ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "67b15904fced4288": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Supprimer ", ["count"], " fil ?"],
+        "other": ["Supprimer ", ["count"], " fils ?"]
+      }
+    ]
+  ],
+  "46d17a7af9b7dd41": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [
+          "Ce ",
+          ["count"],
+          " fil sera définitivement supprimé, y compris son historique de terminal."
+        ],
+        "other": [
+          "Ces ",
+          ["count"],
+          " fils seront définitivement supprimés, y compris leur historique de terminal."
+        ]
+      }
+    ]
+  ],
+  "5fb8231d1d42c797": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Impossible de supprimer ", ["count"], " fil"],
+        "other": ["Impossible de supprimer ", ["count"], " fils"]
+      }
+    ]
+  ],
+  "2e7823c3a1ea0564": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil clos"],
+        "other": [["count"], " fils clos"]
+      }
+    ]
+  ],
+  "665b0fefb5dad10b": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil reporté"],
+        "other": [["count"], " fils reportés"]
+      }
+    ]
+  ],
+  "30592e2c1fb19357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " fil désépinglé"],
+        "other": [["count"], " fils désépinglés"]
+      }
+    ]
+  ],
+  "aee6ee218f9a6d73": "Désélectionne ce fil.",
+  "7e2ae05570ad9a39": "Sélectionne ce fil.",
+  "56ef974c72b05473": "Prendre une photo",
+  "b3e9819921187846": "Impossible d’ouvrir l’appareil photo.",
+  "ee904ce2d9eb12e8": "Impossible de charger cette image.",
+  "3b4425712658dc07": "Autorisez T3 Code à ajouter des photos dans Réglages.",
+  "9cbfb8fc9be6b579": ["Suivi des demandes de fusion ", ["references"]],
+  "8aa9ad39cfb09049": "Le relais limite les mises à jour d'activité de l'agent provenant de cet environnement.",
+  "8b2e296fc13ed3d7": "Choisir le contexte de construction sur l’hôte",
+  "8f382ebda38a3688": "Aller au dossier",
+  "a317069e729e330f": "Home data is retained. Start restores the desktop, or request removal to delete the data.",
+  "b8b7b6153a2be9d8": "La recréation du bureau interrompt les processus en cours et entraîne la perte des modifications non enregistrées dans l’interface graphique. L’identifiant du bureau et les données du dossier personnel sont conservés.",
+  "37eecb1a918ce57b": ["Fichiers sur ", ["host"]],
+  "050f6c11dca95c9c": "Activez Bureaux conteneurisés dans Paramètres → Labs sur cet hôte.",
+  "99428d9f2a8aa606": ["Conteneur de bureau ", ["id"]],
+  "02d0f3407c7dad03": "Sélectionner ce dossier",
+  "c388ef3520618336": "Ajouter un montage bind",
+  "662e83df036dc0da": "Construisez d’abord l’image du conteneur de bureau T3 sur cet hôte.",
+  "653765b8fc5c821e": "Créer des nœuds de périphérique (m)",
+  "207968c225039e67": "Lire les données du périphérique (r)",
+  "61aa6427e906d48f": "Managed desktops",
+  "e1bc3a2f8022fcd1": "Nom du bureau",
+  "3c25897ab498e0df": "Choisir la source du montage bind sur l’hôte",
+  "4741c7fb08bf52a3": "Start desktop",
+  "1352a6a97ae486e0": "Chargement des options de l’hôte…",
+  "e11fa422e8a90cbd": "Masquer l’accès avancé à l’hôte",
+  "191d679d77d4fa30": "Fichier",
+  "8497b09c3293c6db": [["desktop"], " via ", ["host"]],
+  "9e99835940910f9d": "Stop desktop",
+  "0618dd9a392e0655": "Capacités autorisées",
+  "d18ab6a65becbb16": "Ajouter une association de périphérique",
+  "b796ae444e37f321": [
+    "Lifecycle: ",
+    ["state"],
+    "; container: ",
+    ["container"],
+    "; link: ",
+    ["link"]
+  ],
+  "9d4bbed3902b1f77": "Create desktop",
+  "b823d247e1503981": "Images installées",
+  "cd956f2f0deb5309": "Créez ou modifiez un bureau nommé sur cet hôte Linux avec Docker. Les images personnalisées doivent prendre en charge les bureaux T3 Code.",
+  "1208e14ea2d5403b": ["Hôte propriétaire : ", ["host"]],
+  "f1b07a8adbcc7092": "Aucun hôte Linux n’est connecté.",
+  "af04ab117ac21064": "Dossier sur l’hôte",
+  "922c500a4b9d2bf6": "Image installée sur l’hôte",
+  "1d418445beac0a06": "Remove and retain home data? This removes the managed desktop and its link.",
+  "f14cc83caaff961a": "Image compatible par défaut",
+  "b6ba0d9c3d303f04": "Retirer le montage bind",
+  "08e96edba09e2c91": "Saisissez jusqu’à 16 identifiants numériques de groupe compris entre 1 et 4294967294.",
+  "7dccea8f6ce2818b": "Chemin du Dockerfile sur l’hôte",
+  "a0622a6d973213f8": "Confirmer l’accès à l’hôte",
+  "540170dab59a2a9b": [
+    "Hôte : ",
+    ["host"],
+    "\n",
+    ["warning"],
+    "\nConfiguration demandée :\n",
+    ["configuration"]
+  ],
+  "589bf6f440893dae": "Écrire sur le périphérique (w)",
+  "8137dc6c0209ec12": "Montage bind en lecture seule",
+  "5224ea0cffd2aff7": "Remove and delete home data? This removes the managed desktop and its link.",
+  "534e45091a729d58": "Source du montage bind sur l’hôte",
+  "2e17734a85b92cec": "Image du bureau",
+  "29089fd551e31800": "Activez Environnements liés dans Paramètres → Labs sur cet hôte.",
+  "fa37df3fddba5215": "Bureaux conteneurisés",
+  "d6df0540d59315e4": "Impossible de créer le conteneur de bureau. Vérifiez les bureaux gérés sur cet hôte avant de réessayer.",
+  "fe47ada2ab0bd661": "La configuration personnalisée nécessite les droits de propriétaire et l’autorisation de gérer les processus. Le bureau par défaut reste disponible.",
+  "9c2c610f6fa2e2f7": "Accès avancé à l’hôte",
+  "083ffd4fda862ca8": "Les fichiers du conteneur de bureau manquent dans cette installation de T3.",
+  "b79f220b7cb6be12": "Desktop unavailable. Check your connection and access.",
+  "1ddc276cc88cb5f9": "Dossier",
+  "314ea56e9f131d70": "Remove and delete home data",
+  "2ae303b71b111d25": "Chemin exact du périphérique sur l’hôte",
+  "3bb3ab462d53c8ba": "Recréer le bureau",
+  "5424fe88f048c689": "Choisir un Dockerfile sur l’hôte",
+  "3d94e78455b6dc0f": "Loading prerequisites…",
+  "1db303bf52f93f27": "Open desktop",
+  "d4019fd32b8629a8": "This environment has no desktop available.",
+  "b346b06980535504": "Contexte de construction sur l’hôte",
+  "baa0466115176250": "Dockerfile sur l’hôte",
+  "27646098dce01ee8": "Dossier parent",
+  "b30f6beb06166e04": "N’accordez l’accès qu’à des chemins exacts. Les autorisations des périphériques ne donnent accès à aucun groupe et n’accordent aucune capacité.",
+  "ba80c22c0842940a": "Recréer le bureau ?",
+  "86c307a196778675": "Request removal",
+  "5f2cf4cb9d9fdea7": "Managed desktop operation failed. Refresh and try again.",
+  "7b7b01094bd563ce": "Aucune image compatible n’est installée.",
+  "bc20c7bb0d3b154c": "Destination du périphérique dans le bureau",
+  "067d5ab4957c1e57": "Remove and retain home data",
+  "956f7b23e87d10f8": "Docker n’est pas disponible sur cet hôte.",
+  "310ca3088c4a48ea": "Les conteneurs de bureau nécessitent un hôte Linux.",
+  "4633759c605c1683": "Modifier et recréer le bureau",
+  "f1e1a18cffa8a7d8": "Identifiants numériques des groupes supplémentaires (séparés par des virgules)",
+  "c528ddcf966d8631": "N’accordez l’accès à l’hôte que si vous faites confiance aux chemins et aux autorisations. Ces chemins et autorisations s’appliquent à l’hôte sélectionné, pas à votre téléphone.",
+  "1753c55245a30b4c": "Créez un conteneur de bureau sur un hôte Linux. T3 Code le lie automatiquement.",
+  "7e08853a25f59a7b": "Fermer le sélecteur de fichiers",
+  "b1e932ae4dd2fd1a": "Actualiser la liste des images",
+  "793cae4dde000ee3": "Appliquer et recréer le bureau",
+  "e625783c40a5d950": "Utilisez des conteneurs de bureau sur cet hôte Linux. Nécessite Docker et des environnements liés. Désactiver cette option masque la fonctionnalité sans arrêter ni supprimer les conteneurs existants.",
+  "69b42389a78e16d5": "Destination du montage bind dans le bureau",
+  "d169ded4993a7f49": "Référence de l’image publique (tag ou digest)",
+  "b7edaa42bac358e9": "Revérifier les prérequis",
+  "547745a23110fffb": "Cancel removal",
+  "06f92d9b2647ab39": "Human control pauses desktop automation. Releasing control keeps your desktop edits.",
+  "2eadbb497e231c98": "Conteneurs de bureau liés",
+  "03130d129275cdf2": "Conteneur de bureau",
+  "1b4a83b09412db25": "Renommer sans redémarrer",
+  "6d5f3501b5193f32": "Retirer le périphérique",
+  "a1595f8a7529cca8": "Image d’un registre public"
 }
