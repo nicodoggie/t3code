@@ -344,16 +344,19 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
   const clients = yield* Effect.serviceOption(McpClientAuthenticator);
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const runtimeModeCeiling = serverSettings.managedPolicy?.limits?.maxRuntimeMode;
+  const localDesktop = DesktopDriver.isConfigured(yield* HostProcess.Environment);
   const settingsFlags = serverSettings.getSettings.pipe(
     Effect.map((settings) => ({
       linkedEnvironments: settings.linkedEnvironmentsEnabled,
       agentFeedback: settings.agentFeedback.mode,
       workflows: settings.workflowsEnabled,
+      desktops: localDesktop || settings.containerizedDesktopsEnabled,
     })),
     Effect.orElseSucceed(() => ({
       linkedEnvironments: false,
       agentFeedback: "off" as const,
       workflows: false,
+      desktops: localDesktop,
     })),
   );
   const pullRequests = yield* Effect.serviceOption(PullRequestService.PullRequestService);
@@ -432,7 +435,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
     );
     if (asked === undefined) return invalidModeLimit;
     const limited = McpInvocationContext.withRuntimeModeCeiling(asked, runtimeModeCeiling);
-    const { linkedEnvironments, agentFeedback, workflows } = yield* settingsFlags;
+    const { linkedEnvironments, agentFeedback, workflows, desktops } = yield* settingsFlags;
     if (limited.client?.linked === true && !linkedEnvironments) return linkedEnvironmentsOff;
     const origin = Option.getOrUndefined(Option.map(requestUrl(request), (url) => url.origin));
     // A hung forge CLI must not hold the request past the client's connect timeout, and an
@@ -452,6 +455,7 @@ const makeMcpAuthMiddleware = Effect.gen(function* () {
       linkedEnvironments,
       agentFeedback,
       workflows,
+      desktops,
       origin,
       ...(forge === undefined ? {} : { forge }),
       ...(toolExposure === undefined ? {} : { toolExposure }),
@@ -1615,20 +1619,14 @@ const layerWorktreeToolkitRegistration = toolkitRegistration(
   WorktreeHandlers.layer,
 ).pipe(Layer.provide(WorktreeMcpService.layer));
 
-const layerDesktopToolkitRegistration = Layer.unwrap(
-  Effect.map(HostProcess.Environment, (env) =>
-    env.T3CODE_POC_DESKTOP_ENABLED === "1" ||
-    (env.T3CODE_POC_DESKTOP_DRIVER && env.T3CODE_POC_DESKTOP_SOCKET)
-      ? Layer.mergeAll(
-          toolkitRegistration(DesktopStandardToolkit, DesktopHandlers.layerStandard),
-          imageToolRegistration(registerDesktopScreenshot(), DesktopHandlers.layerScreenshot),
-        ).pipe(
-          Layer.provide(DesktopDriver.layer),
-          Layer.provide(DesktopPrivateInput.layer),
-          Layer.provide(ProcessRunner.layer),
-        )
-      : Layer.empty,
-  ),
+// Advertised per request by `hiddenWithoutDesktops`; a host without its own driver forwards to links.
+const layerDesktopToolkitRegistration = Layer.mergeAll(
+  toolkitRegistration(DesktopStandardToolkit, DesktopHandlers.layerStandard),
+  imageToolRegistration(registerDesktopScreenshot(), DesktopHandlers.layerScreenshot),
+).pipe(
+  Layer.provide(DesktopDriver.layer),
+  Layer.provide(DesktopPrivateInput.layer),
+  Layer.provide(ProcessRunner.layer),
 );
 
 const layerPreviewControlsRegistration = toolkitRegistration(

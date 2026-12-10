@@ -56,6 +56,10 @@ export class DesktopDriver extends Context.Service<
   }
 >()("t3/desktop/DesktopDriver") {}
 
+/** Whether this process drives its own desktop, as a managed desktop container's server does. */
+export const isConfigured = (env: Readonly<Record<string, string | undefined>>): boolean =>
+  Boolean(env.T3CODE_POC_DESKTOP_DRIVER && env.T3CODE_POC_DESKTOP_SOCKET);
+
 const make = Effect.gen(function* () {
   const runner = yield* ProcessRunner.ProcessRunner;
   const env = yield* HostProcess.Environment;

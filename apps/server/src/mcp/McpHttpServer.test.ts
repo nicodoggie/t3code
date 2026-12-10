@@ -1313,7 +1313,7 @@ it.effect("gives outside clients an upload URL on the origin their request reach
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );
 
-it.effect("hides tools for links and refuses another environment while the beta is off", () =>
+it.effect("follows the live Labs settings for link and desktop tools", () =>
   Effect.scoped(
     Effect.gen(function* () {
       const token = "linksToken";
@@ -1336,6 +1336,12 @@ it.effect("hides tools for links and refuses another environment while the beta 
           failure: OrchestratorMcpFailure,
           failureMode: "return",
         }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWhileLinksOff),
+        Tool.make("desktop", {
+          description: "Drives a desktop.",
+          success: Schema.Struct({ driven: Schema.Boolean }),
+          failure: OrchestratorMcpFailure,
+          failureMode: "return",
+        }).annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops),
         Tool.make("where", {
           description: "Says where it ran.",
           parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
@@ -1351,6 +1357,7 @@ it.effect("hides tools for links and refuses another environment while the beta 
           LinksToolkit,
           McpToolAccess.toLayer(LinksToolkit, {
             links: McpToolAccess.reads(() => Effect.succeed({ links: 0 })),
+            desktop: McpToolAccess.reads(() => Effect.succeed({ driven: true })),
             where: McpToolAccess.reads(() => Effect.succeed({ ranIn: "here" })),
           }),
         ),
@@ -1431,6 +1438,15 @@ it.effect("hides tools for links and refuses another environment while the beta 
         isError: true,
         content: [{ text: expect.stringContaining("cannot reach linked environments") }],
       });
+
+      // Without a desktop driver here, Containerized Desktops alone offers the desktop tools.
+      expect(
+        (yield* rpc("tools/call", { name: "desktop", arguments: {} })) as { error?: unknown },
+      ).toHaveProperty("error");
+      yield* settings.updateSettings({ containerizedDesktopsEnabled: true });
+      expect(yield* listed()).toEqual(["links", "desktop", "where"]);
+      yield* settings.updateSettings({ containerizedDesktopsEnabled: false });
+      expect(yield* listed()).toEqual(["links", "where"]);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

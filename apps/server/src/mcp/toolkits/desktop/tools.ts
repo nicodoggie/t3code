@@ -4,7 +4,7 @@ import {
   OrchestratorMcpFailure,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
-import { Tool, Toolkit } from "effect/ai";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
 
 import * as DesktopDriver from "../../../desktop/DesktopDriver.ts";
 import * as DesktopPrivateInput from "../../../desktop/DesktopPrivateInput.ts";
@@ -32,7 +32,8 @@ const DesktopDescribeTool = Tool.make("desktop_describe", {
   dependencies,
 })
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops);
 
 const DesktopCallTool = Tool.make("desktop_call", {
   description:
@@ -48,7 +49,8 @@ const DesktopCallTool = Tool.make("desktop_call", {
   dependencies: controlledDependencies,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops);
 
 export const DesktopScreenshotTool = Tool.make("desktop_screenshot", {
   description:
@@ -66,7 +68,8 @@ export const DesktopScreenshotTool = Tool.make("desktop_screenshot", {
   dependencies,
 })
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops);
 
 const DesktopPrivateFillTool = Tool.make("desktop_private_fill", {
   description:
@@ -81,7 +84,8 @@ const DesktopPrivateFillTool = Tool.make("desktop_private_fill", {
   dependencies: [...controlledDependencies, DesktopPrivateInput.DesktopPrivateInput],
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, true);
+  .annotate(Tool.Destructive, true)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops);
 
 const DesktopControlTool = Tool.make("desktop_control", {
   description:
@@ -96,7 +100,8 @@ const DesktopControlTool = Tool.make("desktop_control", {
   dependencies: controlledDependencies,
 })
   .annotate(Tool.Readonly, false)
-  .annotate(Tool.Destructive, false);
+  .annotate(Tool.Destructive, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenWithoutDesktops);
 
 export const DesktopStandardToolkit = Toolkit.make(
   DesktopDescribeTool,

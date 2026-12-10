@@ -170,6 +170,11 @@ export interface McpInvocationScope {
   /** True while Labs → Workflows is on here; `/mcp` reads it per request. Unset is off. */
   readonly workflows?: boolean;
   /**
+   * True while this server has its own desktop driver or Labs → Containerized Desktops is on;
+   * `/mcp` reads it per request. Unset is off.
+   */
+  readonly desktops?: boolean;
+  /**
    * The origin this `/mcp` request reached, e.g. a T3 Connect tunnel. Hosted clients cannot
    * see the URL they were configured with, so links they must fetch carry it. Unset in-process.
    */
@@ -257,6 +262,16 @@ export const hiddenWhileLinksOff = (): boolean => {
   const fiber = Fiber.getCurrent();
   const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
   return scope?.linkedEnvironments !== false;
+};
+
+/**
+ * `McpSchema.EnabledWhen` for the `desktop_*` tools: shown where a desktop can be driven, locally or
+ * on a linked managed desktop. Hidden tools are also refused when called.
+ */
+export const hiddenWithoutDesktops = (): boolean => {
+  const fiber = Fiber.getCurrent();
+  const scope = fiber && Context.getOrUndefined(fiber.context, McpInvocationContext);
+  return scope?.desktops === true;
 };
 
 /** `McpSchema.EnabledWhen` for agent feedback tools, for every client including `t3 feedback`. */
