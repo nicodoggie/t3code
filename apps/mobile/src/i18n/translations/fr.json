@@ -14050,5 +14050,18 @@
   "03130d129275cdf2": "Conteneur de bureau",
   "1b4a83b09412db25": "Renommer sans redémarrer",
   "6d5f3501b5193f32": "Retirer le périphérique",
-  "a1595f8a7529cca8": "Image d’un registre public"
+  "a1595f8a7529cca8": "Image d’un registre public",
+  "00281a5ae4b99240": "Ports publiés",
+  "5cc205d692921cad": "Réseaux supplémentaires",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Toutes les interfaces (0.0.0.0)",
+  "1cdfb7688f45b148": "Rejoint des réseaux Docker existants sur l’hôte. Un réseau ipvlan ou macvlan donne au bureau sa propre adresse sur le réseau local ; joignez-le à cette adresse, pas par des ports publiés.",
+  "57bde6c1e6d256c1": "Port de l’hôte",
+  "3048e6d7260664cf": "Cet ordinateur uniquement (127.0.0.1)",
+  "df251d7fb79f5bfa": "Port du conteneur",
+  "a7ff7881ef855a4a": "Aucun autre réseau Docker sur cet hôte.",
+  "c14765261f2c8a72": "Ajouter un port",
+  "62dc63b75736cc09": "Retirer le port",
+  "aa6e425ed8ca9362": "Redirige un port de l’hôte vers le bureau. Écouter sur toutes les interfaces ou sur une adresse réseau permet aux autres appareils de l’atteindre.",
+  "11dc4c6a60022f3f": "UDP au lieu de TCP"
 }

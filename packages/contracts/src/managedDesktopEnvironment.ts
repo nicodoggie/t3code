@@ -6,6 +6,21 @@ const DesktopName = TrimmedNonEmptyString.check(Schema.isMaxLength(64));
 const HostPath = TrimmedNonEmptyString.check(Schema.isMaxLength(1024));
 const ImageReference = TrimmedNonEmptyString.check(Schema.isMaxLength(512));
 const Capability = Schema.String.check(Schema.isPattern(/^[A-Z][A-Z0-9_]{0,39}$/));
+const Port = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }));
+const HostAddress = Schema.String.check(
+  Schema.isPattern(
+    /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/,
+  ),
+);
+const NetworkName = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/));
+export const ManagedDesktopPort = Schema.Struct({
+  /** A host IPv4 address, `127.0.0.1` for this computer only or `0.0.0.0` for every interface. */
+  hostAddress: HostAddress,
+  hostPort: Port,
+  containerPort: Port,
+  protocol: Schema.Literals(["tcp", "udp"]),
+});
+export type ManagedDesktopPort = typeof ManagedDesktopPort.Type;
 export const ManagedDesktopConfiguration = Schema.Struct({
   source: Schema.Union([
     Schema.Struct({ kind: Schema.Literal("default") }),
@@ -27,6 +42,9 @@ export const ManagedDesktopConfiguration = Schema.Struct({
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 4294967294 })),
   ).check(Schema.isMaxLength(16)),
   capabilities: Schema.Array(Capability).check(Schema.isMaxLength(16)),
+  ports: Schema.optionalKey(Schema.Array(ManagedDesktopPort).check(Schema.isMaxLength(16))),
+  /** Existing Docker networks on the host joined beside the desktop's private network. */
+  networks: Schema.optionalKey(Schema.Array(NetworkName).check(Schema.isMaxLength(4))),
 });
 export type ManagedDesktopConfiguration = typeof ManagedDesktopConfiguration.Type;
 export const DEFAULT_MANAGED_DESKTOP_CONFIGURATION: ManagedDesktopConfiguration = {
@@ -43,6 +61,11 @@ export const ManagedDesktopCreateInput = Schema.Struct({
 export const ManagedDesktopOptions = Schema.Struct({
   localImages: Schema.Array(ImageReference),
   capabilities: Schema.Array(Capability),
+  /** The host's IPv4 addresses a published port can listen on. */
+  hostAddresses: Schema.optionalKey(Schema.Array(HostAddress)),
+  networks: Schema.optionalKey(
+    Schema.Array(Schema.Struct({ name: NetworkName, driver: Schema.String })),
+  ),
 });
 export const ManagedDesktopBrowseInput = Schema.Struct({ directory: Schema.optionalKey(HostPath) });
 export const ManagedDesktopBrowseResult = Schema.Struct({

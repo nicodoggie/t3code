@@ -20,5 +20,11 @@ export function desktopPermissionSummary(configuration: ManagedDesktopConfigurat
       (device) => `${device.source} → ${device.target} (${device.permissions})`,
     ),
     JSON.stringify({ groups: configuration.groups, capabilities: configuration.capabilities }),
+    ...(configuration.ports ?? []).map(
+      (port) => `${port.hostAddress}:${port.hostPort} → ${port.containerPort}/${port.protocol}`,
+    ),
+    ...(configuration.networks?.length
+      ? [JSON.stringify({ networks: configuration.networks })]
+      : []),
   ].join("\n");
 }

@@ -13993,5 +13993,18 @@
   "03130d129275cdf2": "Contêiner de área de trabalho",
   "1b4a83b09412db25": "Renomear sem reiniciar",
   "6d5f3501b5193f32": "Remover dispositivo",
-  "a1595f8a7529cca8": "Imagem de um registro público"
+  "a1595f8a7529cca8": "Imagem de um registro público",
+  "00281a5ae4b99240": "Portas publicadas",
+  "5cc205d692921cad": "Redes adicionais",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Todas as interfaces (0.0.0.0)",
+  "1cdfb7688f45b148": "Conecta-se a redes Docker existentes no host. Uma rede ipvlan ou macvlan dá à área de trabalho seu próprio endereço na rede local; acesse-a por esse endereço, não pelas portas publicadas.",
+  "57bde6c1e6d256c1": "Porta do host",
+  "3048e6d7260664cf": "Somente este computador (127.0.0.1)",
+  "df251d7fb79f5bfa": "Porta do contêiner",
+  "a7ff7881ef855a4a": "Nenhuma outra rede Docker neste host.",
+  "c14765261f2c8a72": "Adicionar porta",
+  "62dc63b75736cc09": "Remover porta",
+  "aa6e425ed8ca9362": "Encaminha uma porta do host para a área de trabalho. Escutar em todas as interfaces ou em um endereço de rede permite que outros dispositivos a acessem.",
+  "11dc4c6a60022f3f": "UDP em vez de TCP"
 }

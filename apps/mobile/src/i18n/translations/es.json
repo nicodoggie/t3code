@@ -14005,5 +14005,18 @@
   "03130d129275cdf2": "Contenedor de escritorio",
   "1b4a83b09412db25": "Cambiar nombre sin reiniciar",
   "6d5f3501b5193f32": "Quitar dispositivo",
-  "a1595f8a7529cca8": "Imagen de un registro público"
+  "a1595f8a7529cca8": "Imagen de un registro público",
+  "00281a5ae4b99240": "Puertos publicados",
+  "5cc205d692921cad": "Redes adicionales",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Todas las interfaces (0.0.0.0)",
+  "1cdfb7688f45b148": "Se une a redes Docker existentes en el host. Una red ipvlan o macvlan le da al escritorio su propia dirección en la red local; accede a él allí, no a través de puertos publicados.",
+  "57bde6c1e6d256c1": "Puerto del host",
+  "3048e6d7260664cf": "Solo este equipo (127.0.0.1)",
+  "df251d7fb79f5bfa": "Puerto del contenedor",
+  "a7ff7881ef855a4a": "No hay otras redes Docker en este host.",
+  "c14765261f2c8a72": "Añadir puerto",
+  "62dc63b75736cc09": "Quitar puerto",
+  "aa6e425ed8ca9362": "Reenvía un puerto del host al escritorio. Escuchar en todas las interfaces o en una dirección de red permite que otros dispositivos lo alcancen.",
+  "11dc4c6a60022f3f": "UDP en lugar de TCP"
 }

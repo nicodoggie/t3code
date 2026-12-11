@@ -62,3 +62,53 @@ it.effect("refuses overlapping guest destinations and symlinks into managed serv
     }
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect(
+  "publishes only approved addresses and joins only listed networks, never T3's own ports",
+  () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const policy = {
+        stateDirectory: "/nonexistent/state",
+        homeDirectory: "/nonexistent/home",
+        capabilities: [],
+        hostAddresses: ["10.1.0.101"],
+        networks: ["t3-lan"],
+      };
+      const port = (hostAddress: string, hostPort: number, containerPort: number) =>
+        ({ hostAddress, hostPort, containerPort, protocol: "tcp" }) as const;
+      const accepted = yield* validateManagedDesktopLaunch(
+        {
+          ...DEFAULT_MANAGED_DESKTOP_CONFIGURATION,
+          ports: [
+            port("10.1.0.101", 18080, 8080),
+            { ...port("0.0.0.0", 18080, 8080), protocol: "udp" },
+          ],
+          networks: ["t3-lan"],
+        },
+        fs,
+        policy,
+      );
+      expect(desktopLaunchArguments(accepted)).toEqual([
+        "--publish",
+        "10.1.0.101:18080:8080/tcp",
+        "--publish",
+        "0.0.0.0:18080:8080/udp",
+      ]);
+      for (const configuration of [
+        { ports: [port("192.0.2.1", 18080, 8080)] },
+        { ports: [port("0.0.0.0", 18080, 3773)] },
+        { ports: [port("127.0.0.1", 15901, 5901)] },
+        { ports: [port("0.0.0.0", 18080, 8080), port("10.1.0.101", 18080, 8081)] },
+        { networks: ["host"] },
+        { networks: ["t3-lan", "t3-lan"] },
+      ]) {
+        const result = yield* validateManagedDesktopLaunch(
+          { ...DEFAULT_MANAGED_DESKTOP_CONFIGURATION, ...configuration },
+          fs,
+          policy,
+        ).pipe(Effect.flip);
+        expect(result.reason).toBe("configuration");
+      }
+    }).pipe(Effect.provide(NodeServices.layer)),
+);

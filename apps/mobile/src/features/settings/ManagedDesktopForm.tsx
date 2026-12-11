@@ -144,7 +144,19 @@ export function ManagedDesktopForm({
   const [deviceKeys, setDeviceKeys] = useState(() =>
     configuration.devices.map((_, index) => index),
   );
-  const nextRowKey = useRef(Math.max(configuration.mounts.length, configuration.devices.length));
+  const [portKeys, setPortKeys] = useState(() =>
+    (configuration.ports ?? []).map((_, index) => index),
+  );
+  const nextRowKey = useRef(
+    Math.max(
+      configuration.mounts.length,
+      configuration.devices.length,
+      configuration.ports?.length ?? 0,
+    ),
+  );
+  const ports = configuration.ports ?? [];
+  const networks = configuration.networks ?? [];
+  const validPort = (port: number) => Number.isInteger(port) && port >= 1 && port <= 65535;
   const [groups, setGroups] = useState(configuration.groups.join(", "));
   const [advanced, setAdvanced] = useState(false);
   const [picker, setPicker] = useState<{
@@ -170,7 +182,8 @@ export function ManagedDesktopForm({
         ? !!source.path.trim() && !!source.context.trim()
         : !!source.reference.trim())) &&
     configuration.mounts.every((mount) => mount.source.trim() && mount.target.trim()) &&
-    configuration.devices.every((device) => device.source.trim() && device.target.trim());
+    configuration.devices.every((device) => device.source.trim() && device.target.trim()) &&
+    ports.every((port) => validPort(port.hostPort) && validPort(port.containerPort));
   function submit() {
     if (pending || !availability.data?.available || (customAllowed && !valid)) return;
     const selected = effectiveConfiguration
@@ -186,7 +199,9 @@ export function ManagedDesktopForm({
         selected.mounts.length > 0 ||
         selected.devices.length > 0 ||
         selected.groups.length > 0 ||
-        selected.capabilities.length > 0);
+        selected.capabilities.length > 0 ||
+        (selected.ports?.length ?? 0) > 0 ||
+        (selected.networks?.length ?? 0) > 0);
     if (editing || custom) {
       const warning = editing
         ? gt`Recreating interrupts running processes and loses unsaved GUI changes. The desktop ID and home data are retained.`
@@ -550,6 +565,111 @@ export function ManagedDesktopForm({
                     }
                   />
                 ))}
+              </SettingsSection>
+              <SettingsSection title={gt`Published ports`}>
+                <AppText>
+                  {gt`Forwards a host port into the desktop. Listening on all interfaces or a network address lets other devices reach it.`}
+                </AppText>
+                {ports.map((port, index) => {
+                  const setPort = (next: Partial<typeof port>) =>
+                    setConfiguration({
+                      ...configuration,
+                      ports: ports.map((value, i) => (i === index ? { ...value, ...next } : value)),
+                    });
+                  return (
+                    <View key={portKeys[index]} className="gap-2">
+                      {[
+                        { value: "127.0.0.1", label: gt`This computer only (127.0.0.1)` },
+                        { value: "0.0.0.0", label: gt`All interfaces (0.0.0.0)` },
+                        ...(options.data?.hostAddresses ?? []).map((value) => ({
+                          value,
+                          label: value,
+                        })),
+                      ].map((address) => (
+                        <ListChoiceRow
+                          key={address.value}
+                          label={address.label}
+                          selected={port.hostAddress === address.value}
+                          disabled={pending}
+                          onPress={() => setPort({ hostAddress: address.value })}
+                        />
+                      ))}
+                      <Field
+                        label={gt`Host port`}
+                        value={port.hostPort ? String(port.hostPort) : ""}
+                        disabled={pending}
+                        onChange={(value) => setPort({ hostPort: Number(value) })}
+                      />
+                      <Field
+                        label={gt`Container port`}
+                        value={port.containerPort ? String(port.containerPort) : ""}
+                        disabled={pending}
+                        onChange={(value) => setPort({ containerPort: Number(value) })}
+                      />
+                      <ListToggleRow
+                        label={gt`UDP instead of TCP`}
+                        value={port.protocol === "udp"}
+                        disabled={pending}
+                        onValueChange={(udp) => setPort({ protocol: udp ? "udp" : "tcp" })}
+                      />
+                      <Button
+                        label={gt`Remove port`}
+                        tone="text"
+                        disabled={pending}
+                        onPress={() => {
+                          setPortKeys(portKeys.filter((_, i) => i !== index));
+                          setConfiguration({
+                            ...configuration,
+                            ports: ports.filter((_, i) => i !== index),
+                          });
+                        }}
+                      />
+                    </View>
+                  );
+                })}
+                <Button
+                  label={gt`Add port`}
+                  disabled={pending || ports.length >= 16}
+                  onPress={() => {
+                    setPortKeys([...portKeys, nextRowKey.current++]);
+                    setConfiguration({
+                      ...configuration,
+                      ports: [
+                        ...ports,
+                        {
+                          hostAddress: "127.0.0.1",
+                          hostPort: 0,
+                          containerPort: 0,
+                          protocol: "tcp",
+                        },
+                      ],
+                    });
+                  }}
+                />
+              </SettingsSection>
+              <SettingsSection title={gt`Additional networks`}>
+                <AppText>
+                  {gt`Joins existing Docker networks on the host. An ipvlan or macvlan network gives the desktop its own address on the local network; reach it there, not through published ports.`}
+                </AppText>
+                {options.data?.networks?.map((network) => (
+                  <ListToggleRow
+                    key={network.name}
+                    label={gt`${{ network: network.name }} (${{ driver: network.driver }})`}
+                    value={networks.includes(network.name)}
+                    disabled={pending || (!networks.includes(network.name) && networks.length >= 4)}
+                    onValueChange={(enabled) =>
+                      setConfiguration({
+                        ...configuration,
+                        networks: enabled
+                          ? [...networks, network.name]
+                          : networks.filter((value) => value !== network.name),
+                      })
+                    }
+                  />
+                ))}
+                {!options.data?.networks?.length ? (
+                  <AppText>{gt`No other Docker networks on this host.`}</AppText>
+                ) : null}
               </SettingsSection>
             </View>
           ) : null}

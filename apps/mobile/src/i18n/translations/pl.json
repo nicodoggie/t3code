@@ -15092,5 +15092,18 @@
   "03130d129275cdf2": "Desktop Container",
   "1b4a83b09412db25": "Rename without restarting",
   "6d5f3501b5193f32": "Remove device",
-  "a1595f8a7529cca8": "Public registry image"
+  "a1595f8a7529cca8": "Public registry image",
+  "00281a5ae4b99240": "Opublikowane porty",
+  "5cc205d692921cad": "Dodatkowe sieci",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Wszystkie interfejsy (0.0.0.0)",
+  "1cdfb7688f45b148": "Dołącza do istniejących sieci Docker na hoście. Sieć ipvlan lub macvlan daje pulpitowi własny adres w sieci lokalnej; łącz się z nim tam, a nie przez opublikowane porty.",
+  "57bde6c1e6d256c1": "Port hosta",
+  "3048e6d7260664cf": "Tylko ten komputer (127.0.0.1)",
+  "df251d7fb79f5bfa": "Port kontenera",
+  "a7ff7881ef855a4a": "Brak innych sieci Docker na tym hoście.",
+  "c14765261f2c8a72": "Dodaj port",
+  "62dc63b75736cc09": "Usuń port",
+  "aa6e425ed8ca9362": "Przekierowuje port hosta do pulpitu. Nasłuchiwanie na wszystkich interfejsach lub na adresie sieciowym pozwala innym urządzeniom się z nim połączyć.",
+  "11dc4c6a60022f3f": "UDP zamiast TCP"
 }

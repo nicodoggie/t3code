@@ -13855,5 +13855,18 @@
   "03130d129275cdf2": "Skrivbordscontainer",
   "1b4a83b09412db25": "Byt namn utan omstart",
   "6d5f3501b5193f32": "Ta bort enhet",
-  "a1595f8a7529cca8": "Avbildning från ett offentligt register"
+  "a1595f8a7529cca8": "Avbildning från ett offentligt register",
+  "00281a5ae4b99240": "Publicerade portar",
+  "5cc205d692921cad": "Ytterligare nätverk",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Alla gränssnitt (0.0.0.0)",
+  "1cdfb7688f45b148": "Ansluter till befintliga Docker-nätverk på värden. Ett ipvlan- eller macvlan-nätverk ger skrivbordet en egen adress i det lokala nätverket; nå det där, inte via publicerade portar.",
+  "57bde6c1e6d256c1": "Värdport",
+  "3048e6d7260664cf": "Endast den här datorn (127.0.0.1)",
+  "df251d7fb79f5bfa": "Containerport",
+  "a7ff7881ef855a4a": "Inga andra Docker-nätverk på den här värden.",
+  "c14765261f2c8a72": "Lägg till port",
+  "62dc63b75736cc09": "Ta bort port",
+  "aa6e425ed8ca9362": "Vidarebefordrar en värdport till skrivbordet. Om den lyssnar på alla gränssnitt eller en nätverksadress kan andra enheter nå den.",
+  "11dc4c6a60022f3f": "UDP i stället för TCP"
 }

@@ -1,4 +1,5 @@
 import * as SecureRandom from "effect/crypto/SecureRandom";
+import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
 import { EnvironmentId } from "@t3tools/contracts";
 import {
@@ -35,6 +36,7 @@ import {
   desktopImageReference,
   desktopLaunchArguments,
   isAbsoluteDesktopPath,
+  joinableNetwork,
   managedCapabilityAllowlist,
   validateManagedDesktopLaunch,
 } from "./ManagedDesktopLaunch.ts";
@@ -299,12 +301,32 @@ const make = Effect.gen(function* () {
   ) {
     if (!(yield* availability({ customImage })).available) return yield* error("prerequisite");
   });
+  const hostAddresses = () =>
+    Object.values(NodeOS.networkInterfaces()).flatMap((addresses) =>
+      (addresses ?? []).flatMap((address) =>
+        address.family === "IPv4" && !address.internal ? [address.address] : [],
+      ),
+    );
+  const joinableNetworks = Effect.fn("ManagedDesktopEnvironments.joinableNetworks")(function* () {
+    const rows = yield* docker(["network", "ls", "--format", "{{.Name}}\t{{.Driver}}"]);
+    return rows
+      .split("\n")
+      .flatMap((row) => {
+        const [name = "", driver = ""] = row.split("\t");
+        return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/u.test(name) && joinableNetwork(name, driver)
+          ? [{ name, driver }]
+          : [];
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+  });
   const prepareConfiguration = Effect.fn("ManagedDesktopEnvironments.prepareConfiguration")(
     function* (configuration: ManagedDesktopConfiguration) {
       if (
         configuration.mounts.length ||
         configuration.devices.length ||
-        configuration.source.kind === "dockerfile"
+        configuration.source.kind === "dockerfile" ||
+        // Interface addresses are this machine's; a remote daemon has its own.
+        configuration.ports?.some((port) => !["0.0.0.0", "127.0.0.1"].includes(port.hostAddress))
       ) {
         const endpoint =
           (!env.DOCKER_CONTEXT && env.DOCKER_HOST) ||
@@ -315,6 +337,10 @@ const make = Effect.gen(function* () {
         capabilities,
         stateDirectory: config.stateDir,
         homeDirectory,
+        hostAddresses: configuration.ports?.length ? hostAddresses() : [],
+        networks: configuration.networks?.length
+          ? (yield* joinableNetworks()).map((network) => network.name)
+          : [],
       });
     },
   );
@@ -358,6 +384,23 @@ const make = Effect.gen(function* () {
       return yield* error("configuration");
     return { image: source.kind === "dockerfile" ? source.path : reference, imageDigest };
   });
+  // Docker refuses the default bridge beside other networks at create time, so join them before
+  // start. The bridge stays the default route: Docker publishes ports, T3's own included, only on
+  // the gateway network.
+  const joinNetworks = Effect.fn("ManagedDesktopEnvironments.joinNetworks")(function* (r: Record) {
+    const wanted = r.configuration?.networks ?? [];
+    if (wanted.length === 0) return;
+    const joined = yield* docker([
+      "container",
+      "inspect",
+      "--format",
+      "{{range $name, $_ := .NetworkSettings.Networks}}{{$name}}\n{{end}}",
+      r.containerId!,
+    ]);
+    for (const network of wanted)
+      if (!joined.split("\n").includes(network))
+        yield* docker(["network", "connect", network, r.containerId!]);
+  });
   const provision = Effect.fn("ManagedDesktopEnvironments.provision")(function* (r: Record) {
     yield* validate(r, false);
     const existing = yield* inspect("container", `t3-desktop-${r.resourceId}`);
@@ -365,6 +408,7 @@ const make = Effect.gen(function* () {
       if (!existing.Id || !/^[a-f0-9]{64}$/.test(existing.Id)) return yield* error("identity");
       const recovered = { ...r, containerId: existing.Id };
       yield* validate(recovered);
+      yield* joinNetworks(recovered);
       return yield* save(recovered);
     }
     const id = yield* Effect.scoped(
@@ -400,7 +444,9 @@ const make = Effect.gen(function* () {
       }),
     );
     if (!/^[a-f0-9]{64}$/.test(id)) return yield* error("identity");
-    return yield* save({ ...r, containerId: id });
+    const saved = yield* save({ ...r, containerId: id });
+    yield* joinNetworks(saved);
+    return saved;
   });
   const connect = Effect.fn("ManagedDesktopEnvironments.connect")(function* (r: Record) {
     yield* validate(r);
@@ -470,7 +516,9 @@ const make = Effect.gen(function* () {
       const references = [
         ...new Set(images.split("\n").filter((ref) => desktopImageReference(ref))),
       ];
-      if (references.length === 0) return { localImages: [], capabilities };
+      const networks = yield* joinableNetworks();
+      const extras = { hostAddresses: hostAddresses(), networks };
+      if (references.length === 0) return { localImages: [], capabilities, ...extras };
       const host = yield* docker(["version", "--format", "{{.Server.Arch}}"]);
       const localImages = yield* Effect.filter(
         references,
@@ -481,7 +529,7 @@ const make = Effect.gen(function* () {
           ),
         { concurrency: 4 },
       );
-      return { localImages: localImages.sort(), capabilities };
+      return { localImages: localImages.sort(), capabilities, ...extras };
     }),
     browse: Effect.fn("ManagedDesktopEnvironments.browse")((input) =>
       normalize(

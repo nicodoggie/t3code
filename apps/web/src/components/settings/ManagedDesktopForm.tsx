@@ -124,8 +124,15 @@ export function ManagedDesktopForm({
   const [deviceKeys, setDeviceKeys] = useState(() =>
     (initialConfiguration?.devices ?? []).map((_, index) => index),
   );
+  const [portKeys, setPortKeys] = useState(() =>
+    (initialConfiguration?.ports ?? []).map((_, index) => index),
+  );
   const [nextKey, setNextKey] = useState(
-    Math.max(initialConfiguration?.mounts.length ?? 0, initialConfiguration?.devices.length ?? 0),
+    Math.max(
+      initialConfiguration?.mounts.length ?? 0,
+      initialConfiguration?.devices.length ?? 0,
+      initialConfiguration?.ports?.length ?? 0,
+    ),
   );
   const [groups, setGroups] = useState((initialConfiguration?.groups ?? []).join(", "));
   const [customized, setCustomized] = useState(false);
@@ -465,12 +472,137 @@ export function ManagedDesktopForm({
                 {capability}
               </label>
             ))}
+            <p className="text-sm">{gt`Published ports`}</p>
+            <p className="text-xs text-muted-foreground">
+              {gt`Forwards a host port into the desktop. Listening on all interfaces or a network address lets other devices reach it.`}
+            </p>
+            {(configuration.ports ?? []).map((port, index) => {
+              const setPort = (next: Partial<typeof port>) =>
+                change({
+                  ...configuration,
+                  ports: (configuration.ports ?? []).map((item, i) =>
+                    i === index ? { ...item, ...next } : item,
+                  ),
+                });
+              return (
+                <div key={portKeys[index]} className="space-y-2 rounded-lg border p-3">
+                  <Select
+                    value={port.hostAddress}
+                    onValueChange={(hostAddress) => {
+                      if (hostAddress) setPort({ hostAddress });
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Listen on`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectPopup>
+                      <SelectItem value="127.0.0.1">{gt`This computer only (127.0.0.1)`}</SelectItem>
+                      <SelectItem value="0.0.0.0">{gt`All interfaces (0.0.0.0)`}</SelectItem>
+                      {options.data?.hostAddresses?.map((address) => (
+                        <SelectItem key={address} value={address}>
+                          {address}
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                  <div className="flex gap-2">
+                    <Input
+                      aria-label={gt`Host port`}
+                      placeholder={gt`Host port`}
+                      inputMode="numeric"
+                      value={port.hostPort || ""}
+                      onChange={(event) => setPort({ hostPort: Number(event.target.value) })}
+                    />
+                    <Input
+                      aria-label={gt`Container port`}
+                      placeholder={gt`Container port`}
+                      inputMode="numeric"
+                      value={port.containerPort || ""}
+                      onChange={(event) => setPort({ containerPort: Number(event.target.value) })}
+                    />
+                    <Select
+                      value={port.protocol}
+                      onValueChange={(protocol) => {
+                        if (protocol === "tcp" || protocol === "udp") setPort({ protocol });
+                      }}
+                    >
+                      <SelectTrigger aria-label={gt`Protocol`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        <SelectItem value="tcp">TCP</SelectItem>
+                        <SelectItem value="udp">UDP</SelectItem>
+                      </SelectPopup>
+                    </Select>
+                  </div>
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setPortKeys(portKeys.filter((_, i) => i !== index));
+                      change({
+                        ...configuration,
+                        ports: (configuration.ports ?? []).filter((_, i) => i !== index),
+                      });
+                    }}
+                  >
+                    {gt`Remove port`}
+                  </Button>
+                </div>
+              );
+            })}
+            <Button
+              variant="outline"
+              disabled={(configuration.ports?.length ?? 0) >= 16}
+              onClick={() => {
+                setPortKeys([...portKeys, nextKey]);
+                setNextKey(nextKey + 1);
+                change({
+                  ...configuration,
+                  ports: [
+                    ...(configuration.ports ?? []),
+                    { hostAddress: "127.0.0.1", hostPort: 0, containerPort: 0, protocol: "tcp" },
+                  ],
+                });
+              }}
+            >
+              {gt`Add port`}
+            </Button>
+            <p className="text-sm">{gt`Additional networks`}</p>
+            <p className="text-xs text-muted-foreground">
+              {gt`Joins existing Docker networks on the host. An ipvlan or macvlan network gives the desktop its own address on the local network; reach it there, not through published ports.`}
+            </p>
+            {options.data?.networks?.length ? (
+              options.data.networks.map((network) => (
+                <label key={network.name} className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={configuration.networks?.includes(network.name) ?? false}
+                    disabled={
+                      !configuration.networks?.includes(network.name) &&
+                      (configuration.networks?.length ?? 0) >= 4
+                    }
+                    onCheckedChange={(checked) =>
+                      change({
+                        ...configuration,
+                        networks: checked
+                          ? [...(configuration.networks ?? []), network.name]
+                          : (configuration.networks ?? []).filter((item) => item !== network.name),
+                      })
+                    }
+                  />
+                  {gt`${{ network: network.name }} (${{ driver: network.driver }})`}
+                </label>
+              ))
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {gt`No other Docker networks on this host.`}
+              </p>
+            )}
           </details>
         </>
       ) : null}
       {!value ? (
         <p role="alert" className="text-sm text-destructive">
-          {gt`Complete all paths, select device permissions, and enter numeric group IDs from 1 to 4294967294.`}
+          {gt`Complete all paths and ports, select device permissions, and enter numeric group IDs from 1 to 4294967294.`}
         </p>
       ) : null}
       <p role="status" className="text-sm text-muted-foreground">

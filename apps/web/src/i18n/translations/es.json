@@ -23054,7 +23054,7 @@
     ["link"]
   ],
   "9d4bbed3902b1f77": "Create desktop",
-  "6db0b8791c3fbfd1": "Completa todas las rutas, selecciona los permisos de los dispositivos e introduce IDs numéricos de grupo del 1 al 4294967294.",
+  "67e53c32ed4ccb72": "Completa todas las rutas y puertos, selecciona los permisos de los dispositivos e introduce ID de grupo numéricos de 1 a 4294967294.",
   "ca9d33893d57e33e": "Ruta exacta del dispositivo en el contenedor",
   "f1b07a8adbcc7092": "No hay hosts Linux conectados.",
   "1d418445beac0a06": "Remove and retain home data? This removes the managed desktop and its link.",
@@ -23138,5 +23138,19 @@
   "4da6e040d1b01cac": "Guardar nombre",
   "547745a23110fffb": "Cancel removal",
   "03130d129275cdf2": "Contenedor de escritorio",
-  "8fdd747cc739a467": "Ruta absoluta de origen en el host"
+  "8fdd747cc739a467": "Ruta absoluta de origen en el host",
+  "00281a5ae4b99240": "Puertos publicados",
+  "5cc205d692921cad": "Redes adicionales",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Todas las interfaces (0.0.0.0)",
+  "b6363dac6d7122d2": "Escuchar en",
+  "90f2431a57a9cb4f": "Protocolo",
+  "1cdfb7688f45b148": "Se une a redes Docker existentes en el host. Una red ipvlan o macvlan le da al escritorio su propia dirección en la red local; accede a él allí, no a través de puertos publicados.",
+  "57bde6c1e6d256c1": "Puerto del host",
+  "3048e6d7260664cf": "Solo este equipo (127.0.0.1)",
+  "df251d7fb79f5bfa": "Puerto del contenedor",
+  "a7ff7881ef855a4a": "No hay otras redes Docker en este host.",
+  "c14765261f2c8a72": "Añadir puerto",
+  "62dc63b75736cc09": "Quitar puerto",
+  "aa6e425ed8ca9362": "Reenvía un puerto del host al escritorio. Escuchar en todas las interfaces o en una dirección de red permite que otros dispositivos lo alcancen."
 }

@@ -13790,5 +13790,18 @@
   "03130d129275cdf2": "Desktop Container",
   "1b4a83b09412db25": "Rename without restarting",
   "6d5f3501b5193f32": "Remove device",
-  "a1595f8a7529cca8": "Public registry image"
+  "a1595f8a7529cca8": "Public registry image",
+  "00281a5ae4b99240": "Published ports",
+  "5cc205d692921cad": "Additional networks",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "All interfaces (0.0.0.0)",
+  "1cdfb7688f45b148": "Joins existing Docker networks on the host. An ipvlan or macvlan network gives the desktop its own address on the local network; reach it there, not through published ports.",
+  "57bde6c1e6d256c1": "Host port",
+  "3048e6d7260664cf": "This computer only (127.0.0.1)",
+  "df251d7fb79f5bfa": "Container port",
+  "a7ff7881ef855a4a": "No other Docker networks on this host.",
+  "c14765261f2c8a72": "Add port",
+  "62dc63b75736cc09": "Remove port",
+  "aa6e425ed8ca9362": "Forwards a host port into the desktop. Listening on all interfaces or a network address lets other devices reach it.",
+  "11dc4c6a60022f3f": "UDP instead of TCP"
 }

@@ -6,6 +6,8 @@ const inputError = () => new ManagedDesktopError({ reason: "configuration" });
 const contains = (parent: string, child: string) =>
   parent === child || child.startsWith(parent === "/" ? "/" : `${parent}/`);
 const overlaps = (a: string, b: string) => contains(a, b) || contains(b, a);
+// T3's child server and the loopback-only viewer chain inside every desktop.
+const RUNTIME_TCP_PORTS = new Set([3773, 5901, 6901]);
 
 export const isAbsoluteDesktopPath = (value: string) =>
   value.startsWith("/") &&
@@ -41,10 +43,35 @@ export const validateManagedDesktopLaunch = Effect.fn("ManagedDesktopLaunch.vali
     readonly capabilities: ReadonlyArray<string>;
     readonly stateDirectory: string;
     readonly homeDirectory: string;
+    readonly hostAddresses?: ReadonlyArray<string>;
+    readonly networks?: ReadonlyArray<string>;
   },
 ) {
-  const { mounts, devices, groups, capabilities } = configuration;
+  const { mounts, devices, groups, capabilities, ports = [], networks = [] } = configuration;
   if (capabilities.some((capability) => !options.capabilities.includes(capability)))
+    return yield* inputError();
+  const listening = new Set(["127.0.0.1", "0.0.0.0", ...(options.hostAddresses ?? [])]);
+  for (const [index, port] of ports.entries()) {
+    if (
+      !listening.has(port.hostAddress) ||
+      (port.protocol === "tcp" && RUNTIME_TCP_PORTS.has(port.containerPort)) ||
+      ports
+        .slice(0, index)
+        .some(
+          (other) =>
+            other.protocol === port.protocol &&
+            other.hostPort === port.hostPort &&
+            (other.hostAddress === port.hostAddress ||
+              other.hostAddress === "0.0.0.0" ||
+              port.hostAddress === "0.0.0.0"),
+        )
+    )
+      return yield* inputError();
+  }
+  if (
+    new Set(networks).size !== networks.length ||
+    networks.some((network) => !(options.networks ?? []).includes(network))
+  )
     return yield* inputError();
   const targets: string[] = [];
   const realPath = (source: string) => fs.realPath(source).pipe(Effect.mapError(inputError));
@@ -131,6 +158,10 @@ export const validateManagedDesktopLaunch = Effect.fn("ManagedDesktopLaunch.vali
   };
 });
 
+/** Joined networks reuse Docker drivers that cannot coexist with the desktop's own network. */
+export const joinableNetwork = (name: string, driver: string) =>
+  !["bridge", "host", "none"].includes(name) && driver !== "host" && driver !== "null";
+
 export function desktopLaunchArguments(configuration: ManagedDesktopConfiguration) {
   const { mounts, devices, groups, capabilities } = configuration;
   return [
@@ -145,5 +176,9 @@ export function desktopLaunchArguments(configuration: ManagedDesktopConfiguratio
     ...groups.flatMap((group) => ["--group-add", String(group)]),
     ...(groups.length ? ["--env", `T3CODE_MANAGED_SUPPLEMENTARY_GROUPS=${groups.join(",")}`] : []),
     ...capabilities.flatMap((capability) => ["--cap-add", capability]),
+    ...(configuration.ports ?? []).flatMap(({ hostAddress, hostPort, containerPort, protocol }) => [
+      "--publish",
+      `${hostAddress}:${hostPort}:${containerPort}/${protocol}`,
+    ]),
   ];
 }

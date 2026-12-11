@@ -22768,7 +22768,7 @@
     ["link"]
   ],
   "9d4bbed3902b1f77": "Create desktop",
-  "6db0b8791c3fbfd1": "Complete all paths, select device permissions, and enter numeric group IDs from 1 to 4294967294.",
+  "67e53c32ed4ccb72": "Complete all paths and ports, select device permissions, and enter numeric group IDs from 1 to 4294967294.",
   "ca9d33893d57e33e": "Exact container device path",
   "f1b07a8adbcc7092": "No Linux hosts are connected.",
   "1d418445beac0a06": "Remove and retain home data? This removes the managed desktop and its link.",
@@ -22852,5 +22852,19 @@
   "4da6e040d1b01cac": "Save name",
   "547745a23110fffb": "Cancel removal",
   "03130d129275cdf2": "Desktop Container",
-  "8fdd747cc739a467": "Absolute host source path"
+  "8fdd747cc739a467": "Absolute host source path",
+  "00281a5ae4b99240": "Published ports",
+  "5cc205d692921cad": "Additional networks",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "All interfaces (0.0.0.0)",
+  "b6363dac6d7122d2": "Listen on",
+  "90f2431a57a9cb4f": "Protocol",
+  "1cdfb7688f45b148": "Joins existing Docker networks on the host. An ipvlan or macvlan network gives the desktop its own address on the local network; reach it there, not through published ports.",
+  "57bde6c1e6d256c1": "Host port",
+  "3048e6d7260664cf": "This computer only (127.0.0.1)",
+  "df251d7fb79f5bfa": "Container port",
+  "a7ff7881ef855a4a": "No other Docker networks on this host.",
+  "c14765261f2c8a72": "Add port",
+  "62dc63b75736cc09": "Remove port",
+  "aa6e425ed8ca9362": "Forwards a host port into the desktop. Listening on all interfaces or a network address lets other devices reach it."
 }

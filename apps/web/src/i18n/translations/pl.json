@@ -24695,7 +24695,7 @@
     ["link"]
   ],
   "9d4bbed3902b1f77": "Create desktop",
-  "6db0b8791c3fbfd1": "Complete all paths, select device permissions, and enter numeric group IDs from 1 to 4294967294.",
+  "67e53c32ed4ccb72": "Uzupełnij wszystkie ścieżki i porty, wybierz uprawnienia urządzeń i wpisz numeryczne identyfikatory grup od 1 do 4294967294.",
   "ca9d33893d57e33e": "Exact container device path",
   "f1b07a8adbcc7092": "No Linux hosts are connected.",
   "1d418445beac0a06": "Remove and retain home data? This removes the managed desktop and its link.",
@@ -24779,5 +24779,19 @@
   "4da6e040d1b01cac": "Save name",
   "547745a23110fffb": "Cancel removal",
   "03130d129275cdf2": "Desktop Container",
-  "8fdd747cc739a467": "Absolute host source path"
+  "8fdd747cc739a467": "Absolute host source path",
+  "00281a5ae4b99240": "Opublikowane porty",
+  "5cc205d692921cad": "Dodatkowe sieci",
+  "1a6b587d201d396a": [["network"], " (", ["driver"], ")"],
+  "b9dda4a03a8b145a": "Wszystkie interfejsy (0.0.0.0)",
+  "b6363dac6d7122d2": "Nasłuchuj na",
+  "90f2431a57a9cb4f": "Protokół",
+  "1cdfb7688f45b148": "Dołącza do istniejących sieci Docker na hoście. Sieć ipvlan lub macvlan daje pulpitowi własny adres w sieci lokalnej; łącz się z nim tam, a nie przez opublikowane porty.",
+  "57bde6c1e6d256c1": "Port hosta",
+  "3048e6d7260664cf": "Tylko ten komputer (127.0.0.1)",
+  "df251d7fb79f5bfa": "Port kontenera",
+  "a7ff7881ef855a4a": "Brak innych sieci Docker na tym hoście.",
+  "c14765261f2c8a72": "Dodaj port",
+  "62dc63b75736cc09": "Usuń port",
+  "aa6e425ed8ca9362": "Przekierowuje port hosta do pulpitu. Nasłuchiwanie na wszystkich interfejsach lub na adresie sieciowym pozwala innym urządzeniom się z nim połączyć."
 }
