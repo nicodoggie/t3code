@@ -2,6 +2,7 @@ import {
   EnvironmentId,
   type ManagedDesktopAvailability,
   type ManagedDesktopSnapshot,
+  type PeerLinkSummary,
   type ServerSettings,
   WS_METHODS,
 } from "@t3tools/contracts";
@@ -67,11 +68,32 @@ export function linkedDesktopContainers(
   });
 }
 
+/** Linked machines that offer their own desktop, apart from `managed` desktop containers. */
+export function linkedMachineDesktops(
+  environmentId: EnvironmentId,
+  links: ReadonlyArray<PeerLinkSummary>,
+  managed: ReadonlySet<EnvironmentId>,
+) {
+  return links.flatMap((link) =>
+    link.desktop !== true || link.access !== "full-access" || managed.has(link.environmentId)
+      ? []
+      : [
+          {
+            environmentId,
+            linkedId: link.environmentId,
+            label: link.label as string | undefined,
+            canOpen: link.status === "reachable",
+          },
+        ],
+  );
+}
+
 export function createManagedDesktopEnvironmentAtoms<R, E>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, E>,
   settingsValueAtom: (environmentId: EnvironmentId) => Atom.Atom<ServerSettings | null>,
-  refreshLinks: ReturnType<typeof createPeerLinkEnvironmentAtoms>["refreshLinks"],
+  peerLinks: Pick<ReturnType<typeof createPeerLinkEnvironmentAtoms>, "list" | "refreshLinks">,
 ) {
+  const { refreshLinks } = peerLinks;
   const list = createEnvironmentRpcQueryAtomFamily(runtime, {
     label: "environment-data:managed-desktop:list",
     tag: WS_METHODS.managedDesktopList,
@@ -86,6 +108,23 @@ export function createManagedDesktopEnvironmentAtoms<R, E>(
           : [];
       });
     }).pipe(Atom.withLabel(`environment-data:managed-desktop:linked:${key}`)),
+  );
+  // Listing links probes every linked machine, so read them only for hosts the caller shows.
+  const linkedDesktops = Atom.family((key: string) =>
+    Atom.make((get) => {
+      const [containerKey = "", linkKey = ""] = key.split("|");
+      const containers = get(linkedContainers(containerKey));
+      const managed = new Set(containers.map((container) => container.linkedId));
+      const machines = (linkKey === "" ? [] : (linkKey.split("\n") as EnvironmentId[])).flatMap(
+        (environmentId) => {
+          const result = get(peerLinks.list({ environmentId, input: {} }));
+          return AsyncResult.isSuccess(result)
+            ? linkedMachineDesktops(environmentId, result.value.links, managed)
+            : [];
+        },
+      );
+      return [...containers, ...machines];
+    }).pipe(Atom.withLabel(`environment-data:managed-desktop:linked-desktops:${key}`)),
   );
   return {
     availability: createEnvironmentRpcQueryAtomFamily(runtime, {
@@ -115,6 +154,11 @@ export function createManagedDesktopEnvironmentAtoms<R, E>(
         ),
     }),
     linkedContainers: (hosts: ReadonlyArray<EnvironmentId>) => linkedContainers(hosts.join("\n")),
+    /** Desktop containers on `containerHosts` and other desktops linked from `linkHosts`. */
+    linkedDesktops: (
+      containerHosts: ReadonlyArray<EnvironmentId>,
+      linkHosts: ReadonlyArray<EnvironmentId>,
+    ) => linkedDesktops(`${containerHosts.join("\n")}|${linkHosts.join("\n")}`),
     create: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:managed-desktop:create",
       tag: WS_METHODS.managedDesktopCreate,

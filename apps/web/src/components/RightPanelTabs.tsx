@@ -388,12 +388,12 @@ function SurfaceChoiceItems({ choices }: { choices: readonly SurfaceChoice[] }) 
 }
 
 function desktopSurfaceAction(choices: readonly SurfaceChoice[], resolve: MessageResolver) {
-  const label = msg("Desktop Container");
+  const label = msg("Linked Desktop");
   const defaultChoice = choices.find((choice) => choice.available);
   return {
     label,
     icon: MonitorIcon,
-    shortcut: "C",
+    shortcut: "K",
     available: defaultChoice !== undefined,
     disabledReason: resolve(msg`${{ desktop: resolve(label) }} is unavailable`),
     onClick: () => defaultChoice?.onOpen(),
@@ -646,7 +646,7 @@ function RightPanelEmptyState(props: {
                           aria-label={
                             action.label === "Browser"
                               ? gt`Open browser in a profile`
-                              : gt`Choose a desktop container`
+                              : gt`Choose a linked desktop`
                           }
                           className="absolute top-1/2 right-8 -translate-y-1/2"
                           size="icon-xs"

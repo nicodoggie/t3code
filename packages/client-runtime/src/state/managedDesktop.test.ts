@@ -1,8 +1,14 @@
-import { EnvironmentId, type ManagedDesktopSnapshot } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type ManagedDesktopSnapshot,
+  type PeerLinkSummary,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { expect, it } from "vite-plus/test";
 import {
   isDesktopContainerHost,
   linkedDesktopContainers,
+  linkedMachineDesktops,
   selectDesktopContainerHost,
 } from "./managedDesktop.ts";
 
@@ -81,4 +87,37 @@ it("keeps only linked containers and preserves the owning route and control avai
     linkedId: child,
     label: undefined,
   });
+});
+
+it("offers other linked machines' desktops only through full-access links they answer on", () => {
+  const link = (environmentId: string, fields: Partial<PeerLinkSummary> = {}): PeerLinkSummary => ({
+    environmentId: EnvironmentId.make(environmentId),
+    label: environmentId,
+    urls: ["https://example.test"],
+    access: "full-access",
+    linkedAt: DateTime.makeUnsafe(0),
+    expiresAt: DateTime.makeUnsafe(0),
+    lastReachedAt: null,
+    lastError: null,
+    status: "reachable",
+    desktop: true,
+    ...fields,
+  });
+  const { desktop: _, ...noDesktop } = link("plain");
+  expect(
+    linkedMachineDesktops(
+      hostA,
+      [
+        link("mac"),
+        noDesktop,
+        link("approval", { access: "approval-required" }),
+        link("asleep", { status: "unreachable" }),
+        link("container"),
+      ],
+      new Set([EnvironmentId.make("container")]),
+    ),
+  ).toEqual([
+    { environmentId: hostA, linkedId: "mac", label: "mac", canOpen: true },
+    { environmentId: hostA, linkedId: "asleep", label: "asleep", canOpen: false },
+  ]);
 });

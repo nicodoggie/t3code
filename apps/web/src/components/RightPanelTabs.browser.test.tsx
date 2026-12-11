@@ -179,15 +179,15 @@ describe("linked desktop launcher", () => {
       );
       const add = screen.getByRole("button", { name: "Add panel surface" });
       if (!empty) await userEvent.click(add);
-      await userEvent.keyboard("c");
+      await userEvent.keyboard("k");
       expect(openDefault).toHaveBeenCalledOnce();
       expect(openOffline).not.toHaveBeenCalled();
 
       if (empty) {
-        await userEvent.click(screen.getByRole("button", { name: "Choose a desktop container" }));
+        await userEvent.click(screen.getByRole("button", { name: "Choose a linked desktop" }));
       } else {
         await userEvent.click(add);
-        await userEvent.hover(page.getByRole("menuitem", { name: /^Desktop Container/ }));
+        await userEvent.hover(page.getByRole("menuitem", { name: /^Linked Desktop/ }));
       }
       await expect
         .element(page.getByRole("menuitem", { name: "Offline desktop" }))

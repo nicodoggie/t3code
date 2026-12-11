@@ -233,7 +233,7 @@ import {
   threadHandoffSendBlockReason,
   useThreadHandoffBannerItem,
 } from "./chat/ThreadHandoffBanner";
-import { useLinkedDesktopContainers } from "~/state/managedDesktop";
+import { useLinkedDesktops } from "~/state/managedDesktop";
 import { desktopSurfaceId } from "../rightPanelStore";
 import { BranchToolbar, type BranchToolbarHandle } from "./BranchToolbar";
 import { ComposerContextPermissions } from "./ComposerContextPermissions";
@@ -1310,17 +1310,16 @@ export default function ChatView(props: ChatViewProps) {
     panelAnimationDurationMs,
   );
   const rightPanelPresent = rightPanelPresence.present;
-  const { containers: linkedDesktops, hosts: linkedDesktopHosts } = useLinkedDesktopContainers(
+  const { desktops: linkedDesktops, hosts: linkedDesktopHosts } = useLinkedDesktops(
     rightPanelOpen && activeThreadRef !== null && !embedded,
   );
+  const linkedDesktopVia = new Set(linkedDesktops.map((desktop) => desktop.environmentId)).size > 1;
   const desktopChoices = activeThreadRef
     ? linkedDesktops.map(({ environmentId, linkedId, label, canOpen }) => {
-        const name = label || gt`Desktop Container ${{ id: linkedId.slice(0, 8) }}`;
+        const name = label || gt`Linked desktop ${{ id: linkedId.slice(0, 8) }}`;
         const host = linkedDesktopHosts.find((entry) => entry.environmentId === environmentId);
         const title =
-          host && linkedDesktopHosts.length > 1
-            ? gt`${{ desktop: name }} via ${{ host: host.label }}`
-            : name;
+          host && linkedDesktopVia ? gt`${{ desktop: name }} via ${{ host: host.label }}` : name;
         return {
           id: desktopSurfaceId({ environmentId, linkedId }),
           title,

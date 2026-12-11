@@ -12,7 +12,7 @@ import { peerLinkEnvironment } from "./peerLinks";
 export const managedDesktopEnvironment = createManagedDesktopEnvironmentAtoms(
   connectionAtomRuntime,
   serverEnvironment.settingsValueAtom,
-  peerLinkEnvironment.refreshLinks,
+  peerLinkEnvironment,
 );
 
 export function useDesktopContainerHosts() {

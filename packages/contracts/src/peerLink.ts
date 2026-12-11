@@ -29,6 +29,8 @@ export type PeerLinkStatus = typeof PeerLinkStatus.Type;
 export const PeerLinkSummary = Schema.Struct({
   ...PeerLink.fields,
   status: PeerLinkStatus,
+  /** The peer answered offering its desktop for viewing and control. */
+  desktop: Schema.optionalKey(Schema.Literal(true)),
 });
 export type PeerLinkSummary = typeof PeerLinkSummary.Type;
 

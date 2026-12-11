@@ -15,30 +15,31 @@ export function SidebarDesktopContainers() {
   const gt = useGT();
   const navigation = useNavigation();
   const { environments } = useEnvironments();
-  const hosts = environments.filter(
+  const relays = environments.filter(
     (environment) =>
-      isDesktopContainerHost(environment) &&
+      environment.connection.phase === "connected" &&
       environment.serverConfig?.environment.capabilities.desktopRelay &&
       offersLinkedEnvironments(environment.serverConfig),
   );
-  const allowed = useEnvironmentsWithScope(hosts, AuthAccessWriteScope);
-  const containers = useAtomValue(
-    managedDesktopEnvironment.linkedContainers(
-      hosts.filter((host) => allowed.has(host.environmentId)).map((host) => host.environmentId),
+  const allowed = useEnvironmentsWithScope(relays, AuthAccessWriteScope);
+  const hosts = relays.filter((host) => allowed.has(host.environmentId));
+  const desktops = useAtomValue(
+    managedDesktopEnvironment.linkedDesktops(
+      hosts.filter(isDesktopContainerHost).map((host) => host.environmentId),
+      hosts.map((host) => host.environmentId),
     ),
   );
-  if (containers.length === 0) return null;
+  if (desktops.length === 0) return null;
+  const showVia = new Set(desktops.map((desktop) => desktop.environmentId)).size > 1;
 
   return (
     <View className="my-2">
-      <ListSection title={gt`Linked Desktop Containers`}>
-        {containers.map(({ environmentId, linkedId, label, canOpen }) => {
-          const name = label || gt`Desktop Container ${{ id: linkedId.slice(0, 8) }}`;
+      <ListSection title={gt`Linked Desktops`}>
+        {desktops.map(({ environmentId, linkedId, label, canOpen }) => {
+          const name = label || gt`Linked desktop ${{ id: linkedId.slice(0, 8) }}`;
           const hostLabel = hosts.find((host) => host.environmentId === environmentId)?.label;
           const via =
-            hostLabel && hosts.length > 1
-              ? gt`${{ desktop: name }} via ${{ host: hostLabel }}`
-              : name;
+            hostLabel && showVia ? gt`${{ desktop: name }} via ${{ host: hostLabel }}` : name;
           return (
             <ListActionRow
               key={JSON.stringify([environmentId, linkedId])}

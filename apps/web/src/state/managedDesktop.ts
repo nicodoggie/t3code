@@ -13,7 +13,7 @@ import { peerLinkEnvironment, usePeerLinkHosts } from "./peerLinks";
 export const managedDesktopEnvironment = createManagedDesktopEnvironmentAtoms(
   connectionAtomRuntime,
   serverEnvironment.settingsValueAtom,
-  peerLinkEnvironment.refreshLinks,
+  peerLinkEnvironment,
 );
 
 export function useDesktopContainerHosts() {
@@ -23,18 +23,18 @@ export function useDesktopContainerHosts() {
   return hosts.filter((host) => writable.has(host.environmentId));
 }
 
-export function useLinkedDesktopContainers(enabled: boolean) {
-  const hosts = usePeerLinkHosts().filter(
-    (host) =>
-      enabled &&
-      isDesktopContainerHost(host) &&
-      host.serverConfig?.environment.capabilities.desktopRelay,
+/** Desktop containers and other linked machines whose desktop the user can open here. */
+export function useLinkedDesktops(enabled: boolean) {
+  const relays = usePeerLinkHosts().filter(
+    (host) => enabled && host.serverConfig?.environment.capabilities.desktopRelay,
   );
-  const writable = useEnvironmentsWithScope(hosts, AuthAccessWriteScope);
-  const containers = useAtomValue(
-    managedDesktopEnvironment.linkedContainers(
-      hosts.filter((host) => writable.has(host.environmentId)).map((host) => host.environmentId),
+  const writable = useEnvironmentsWithScope(relays, AuthAccessWriteScope);
+  const hosts = relays.filter((host) => writable.has(host.environmentId));
+  const desktops = useAtomValue(
+    managedDesktopEnvironment.linkedDesktops(
+      hosts.filter(isDesktopContainerHost).map((host) => host.environmentId),
+      hosts.map((host) => host.environmentId),
     ),
   );
-  return { containers, hosts };
+  return { desktops, hosts };
 }
