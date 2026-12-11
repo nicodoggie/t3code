@@ -25,7 +25,8 @@ export function EnvironmentDesktopRouteScreen({
   const canRelease = useAtomValue(desktopEnvironment.releaseControl.permissionAtom(environmentId));
   const take = useAtomCommand(desktopEnvironment.takeControl);
   const release = useAtomCommand(desktopEnvironment.releaseControl);
-  const value = AsyncResult.isSuccess(state) ? state.value : null;
+  const view = AsyncResult.isSuccess(state) ? state.value : null;
+  const value = view && !view.reconnecting ? view.state : null;
   return (
     <View className="flex-1 bg-background">
       <AppBar title={gt`Desktop`} onClose={() => navigation.goBack()} />
@@ -58,9 +59,11 @@ export function EnvironmentDesktopRouteScreen({
         <AppText className="p-4">
           {AsyncResult.isFailure(state)
             ? gt`Desktop unavailable. Check your connection and access.`
-            : value
-              ? gt`This environment has no desktop available.`
-              : gt`Connecting...`}
+            : view?.reconnecting
+              ? gt`Reconnecting...`
+              : value
+                ? gt`This environment has no desktop available.`
+                : gt`Connecting...`}
         </AppText>
       )}
     </View>

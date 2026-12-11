@@ -45,7 +45,7 @@ import {
 import { useRightPanelStore } from "~/rightPanelStore";
 import { useDeviceState } from "~/state/device";
 
-import { EnvironmentDesktopFrame } from "../EnvironmentDesktop";
+import { EnvironmentDesktopFrame, useDesktopReconnecting } from "../EnvironmentDesktop";
 import { deviceStreamScreenAtom } from "../device/deviceStreamScreen";
 import { DeviceStreamView } from "../device/DeviceStreamView";
 import { previewBridge } from "./previewBridge";
@@ -282,6 +282,7 @@ function DesktopMiniPlayer({
   const gt = useGT();
   const key = streamedSourceKey(threadRef, previewMiniPlayerSourceKey(source));
   const viewport = useStreamedSourceSize((state) => (state?.key === key ? state.viewport : null));
+  const reconnecting = useDesktopReconnecting(source.environmentId, source.linkedId);
   return (
     <MiniPlayerShell
       threadRef={threadRef}
@@ -293,31 +294,37 @@ function DesktopMiniPlayer({
         useRightPanelStore.getState().openDesktop(threadRef, source);
       }}
     >
-      {() => (
-        <div
-          className="absolute inset-0 overflow-hidden rounded-[inherit]"
-          style={{ zIndex: PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX }}
-        >
-          <EnvironmentDesktopFrame
-            environmentId={source.environmentId}
-            linkedId={source.linkedId}
-            visible
-            interactive={false}
-            onViewport={(next) =>
-              useStreamedSourceSize.setState(
-                (state) =>
-                  state?.key === key &&
-                  state.viewport.width === next.width &&
-                  state.viewport.height === next.height
-                    ? state
-                    : { key, viewport: next },
-                true,
-              )
-            }
-            className="size-full"
-          />
-        </div>
-      )}
+      {() =>
+        reconnecting ? (
+          <div className="pointer-events-none absolute inset-0 z-[49] flex items-center justify-center rounded-[inherit] bg-muted text-xs text-muted-foreground">
+            <T>Reconnecting preview…</T>
+          </div>
+        ) : (
+          <div
+            className="absolute inset-0 overflow-hidden rounded-[inherit]"
+            style={{ zIndex: PREVIEW_MINI_PLAYER_WEBVIEW_Z_INDEX }}
+          >
+            <EnvironmentDesktopFrame
+              environmentId={source.environmentId}
+              linkedId={source.linkedId}
+              visible
+              interactive={false}
+              onViewport={(next) =>
+                useStreamedSourceSize.setState(
+                  (state) =>
+                    state?.key === key &&
+                    state.viewport.width === next.width &&
+                    state.viewport.height === next.height
+                      ? state
+                      : { key, viewport: next },
+                  true,
+                )
+              }
+              className="size-full"
+            />
+          </div>
+        )
+      }
     </MiniPlayerShell>
   );
 }

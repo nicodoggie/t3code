@@ -38,6 +38,12 @@ export function EnvironmentDesktopDialog() {
     </Dialog>
   );
 }
+/** While a linked desktop restarts, its old viewer stream is gone; remount the frame after. */
+export function useDesktopReconnecting(environmentId: EnvironmentId, linkedId?: EnvironmentId) {
+  const input = linkedId ? { environmentId: linkedId } : {};
+  const state = useAtomValue(desktopEnvironment.state({ environmentId, input }));
+  return AsyncResult.isSuccess(state) && state.value.reconnecting;
+}
 export function EnvironmentDesktopFrame({
   linkedId,
   ...props
@@ -66,7 +72,8 @@ export function EnvironmentDesktop({
   const canRelease = useAtomValue(desktopEnvironment.releaseControl.permissionAtom(environmentId));
   const take = useAtomCommand(desktopEnvironment.takeControl);
   const release = useAtomCommand(desktopEnvironment.releaseControl);
-  const value = AsyncResult.isSuccess(state) ? state.value : null;
+  const view = AsyncResult.isSuccess(state) ? state.value : null;
+  const value = view && !view.reconnecting ? view.state : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-2">
       <p className="text-sm text-muted-foreground">
@@ -109,6 +116,8 @@ export function EnvironmentDesktop({
         <p role="status">
           {AsyncResult.isFailure(state) ? (
             <T>Desktop unavailable. Check your connection and access.</T>
+          ) : view?.reconnecting ? (
+            gt`Reconnecting...`
           ) : value ? (
             <T>This environment has no desktop available.</T>
           ) : (
