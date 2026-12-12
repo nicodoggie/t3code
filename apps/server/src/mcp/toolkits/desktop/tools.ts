@@ -37,7 +37,7 @@ const DesktopDescribeTool = Tool.make("desktop_describe", {
 
 const DesktopCallTool = Tool.make("desktop_call", {
   description:
-    "Call a CuaDriver tool on this or a linked environment's persistent desktop. Read desktop_describe for the exact tool schema first. Calls acquire the desktop for this agent; release it with desktop_control when finished. Human takeover blocks automation. Pass the same public session label across calls. Requires full access. Never bypass a denied browser, device, or desktop operation using another input route.",
+    "Call a CuaDriver tool on this or a linked environment's persistent desktop. Read desktop_describe for the exact tool schema first. Calls acquire the desktop for this agent; release it with desktop_control when finished. Human takeover blocks automation. Pass the same public session label across calls; if CuaDriver ended it, T3 revives that label and retries the call once. A refusal carries CuaDriver's own code and hint. Requires full access. Never bypass a denied browser, device, or desktop operation using another input route.",
   parameters: Schema.Struct({
     environmentId: OrchestratorMcpEnvironmentTarget,
     tool: Schema.String,
@@ -54,8 +54,12 @@ const DesktopCallTool = Tool.make("desktop_call", {
 
 export const DesktopScreenshotTool = Tool.make("desktop_screenshot", {
   description:
-    "Capture the persistent desktop in this or a linked environment as a PNG image. Requires full access. Does not capture the operator's host desktop.",
-  parameters: Schema.Struct({ environmentId: OrchestratorMcpEnvironmentTarget }),
+    "Capture the persistent desktop in this or a linked environment as a PNG image. The image may be smaller than the screen: capture gives the real screen size, and x/y read off this image map to the screen when a desktop-scope action passes capture.captureId, or uses the same session label. maxImageDimension 0 returns full size. Requires full access. Does not capture the operator's host desktop.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    session: Schema.optional(Schema.String),
+    maxImageDimension: Schema.optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+  }),
   success: Schema.Struct({
     screenshot: Schema.Struct({
       mimeType: Schema.Literal("image/png"),
@@ -63,6 +67,14 @@ export const DesktopScreenshotTool = Tool.make("desktop_screenshot", {
       width: Schema.Int,
       height: Schema.Int,
     }),
+    capture: Schema.optional(
+      Schema.Struct({
+        captureId: Schema.String,
+        screenWidth: Schema.Number,
+        screenHeight: Schema.Number,
+        scaleFactor: Schema.optional(Schema.Number),
+      }),
+    ),
   }),
   failure: OrchestratorMcpFailure,
   dependencies,

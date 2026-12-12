@@ -50,10 +50,12 @@ const handlers = {
         .pipe(Effect.mapError(toFailure));
     }),
   ),
-  desktop_screenshot: McpToolAccess.writesOwnerWork("capture the desktop", () =>
+  desktop_screenshot: McpToolAccess.writesOwnerWork("capture the desktop", (input) =>
     Effect.gen(function* () {
       const desktop = yield* DesktopDriver.DesktopDriver;
-      return yield* desktop.screenshot().pipe(Effect.mapError(toFailure));
+      return yield* desktop
+        .screenshot({ session: input.session, maxImageDimension: input.maxImageDimension })
+        .pipe(Effect.mapError(toFailure));
     }),
   ),
   desktop_private_fill: McpToolAccess.writesOwnerWork("fill a desktop credential", (input) =>
